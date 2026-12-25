@@ -138,11 +138,15 @@ def replay_directory(results_dir: Path) -> dict[str, Any]:
     fork_sum = summarize_forks(fork_rows)
     adapt_sum = summarize_main_monitors(adapt_rows) if adapt_rows else None
 
+    hard_path = results_dir / "exp5_exp6_hard_summary.json"
+    hard_sum = json.loads(hard_path.read_text(encoding="utf-8")) if hard_path.exists() else None
+
     out = {
         "meta": meta,
         "exp1_main": main_sum,
         "exp2_forks": fork_sum,
         "exp3_adaptive": adapt_sum,
+        "exp5_exp6_hard": hard_sum,
     }
     (results_dir / "summary.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
     report_md = build_markdown_report(main_sum, fork_sum, adapt_sum, meta)
@@ -155,6 +159,7 @@ def replay_directory(results_dir: Path) -> dict[str, Any]:
             adaptive_summary=adapt_sum,
             out_png=results_dir / "fig_swarm_lineage_main.png",
             out_svg=results_dir / "fig_swarm_lineage_main.svg",
+            hard_summary=hard_sum,
         )
     return out
 
