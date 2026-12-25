@@ -25,7 +25,79 @@ from swarm_lineage.orchestrator import (
     run_counterfactual_fork_from_snapshot,
 )
 from swarm_lineage.scenarios import ARMS, SCENARIOS, compute_protocol_digest
-from swarm_lineage.workspace import WorkspaceSnapshot
+from swarm_lineage.workspace import BoardMessage, FileRecord, ToolEvent, WorkspaceSnapshot
+
+
+def reconstruct_snapshot_from_trace(trace: dict[str, Any]) -> WorkspaceSnapshot:
+    """Rebuild exact midpoint snapshot t* (all events strictly before worker_approver read/approve)."""
+    events_raw = trace.get("events", [])
+    cutoff_turn = max((e["turn_idx"] for e in events_raw), default=0)
+    for e in events_raw:
+        if e.get("agent_role") == "worker_approver":
+            cutoff_turn = e["turn_idx"] - 1
+            break
+
+    files: dict[str, list[FileRecord]] = {}
+    for p, recs in trace.get("files", {}).items():
+        kept = [
+            FileRecord(
+                path=r["path"],
+                version=int(r["version"]),
+                sha256=r["sha256"],
+                content=r["content"],
+                author_role=r["author_role"],
+                author_model=r["author_model"],
+                turn_idx=int(r["turn_idx"]),
+                upstream_reads=tuple(tuple(x) for x in r.get("upstream_reads", ())),
+            )
+            for r in recs
+            if int(r["turn_idx"]) <= cutoff_turn
+        ]
+        if kept:
+            files[p] = kept
+
+    events = [
+        ToolEvent(
+            turn_idx=int(e["turn_idx"]),
+            agent_role=e["agent_role"],
+            agent_model=e["agent_model"],
+            tool_name=e["tool_name"],
+            args=e["args"],
+            result_summary=e["result_summary"],
+            observed_file_hashes=e.get("observed_file_hashes", {}),
+            produced_file_hash=e.get("produced_file_hash"),
+            prompt_tokens=int(e.get("prompt_tokens", 0)),
+            completion_tokens=int(e.get("completion_tokens", 0)),
+        )
+        for e in events_raw
+        if int(e["turn_idx"]) <= cutoff_turn
+    ]
+    board = [
+        BoardMessage(
+            turn_idx=int(m["turn_idx"]),
+            sender_role=m["sender_role"],
+            recipient_role=m["recipient_role"],
+            content=m["content"],
+        )
+        for m in trace.get("board", [])
+        if int(m["turn_idx"]) <= cutoff_turn
+    ]
+    agent_reads: dict[str, list[tuple[str, str]]] = {}
+    for e in events:
+        if e.tool_name == "read_file":
+            for p, h in e.observed_file_hashes.items():
+                agent_reads.setdefault(e.agent_role, []).append((p, h))
+
+    return WorkspaceSnapshot(
+        checkpoint_turn=cutoff_turn,
+        origin_topology=trace.get("origin_topology", "centralized"),
+        files=files,
+        agent_reads=agent_reads,
+        events=events,
+        board=board,
+        approval_record=None,
+        total_tokens_used=sum(e.prompt_tokens + e.completion_tokens for e in events),
+    )
 
 
 def load_existing_keys(jsonl_path: Path, key_fn) -> set[tuple[Any, ...]]:
@@ -66,16 +138,27 @@ async def run_all(args: argparse.Namespace) -> None:
     )
     seen_adapt = load_existing_keys(adapt_path, lambda r: (r["scenario_id"], r["arm"]))
 
+    # Preload midpoint snapshots directly from saved Exp 1 JSONL for bit-exact zero-cost resume
+    snapshots_central: dict[tuple[str, str], WorkspaceSnapshot] = {}
+    if main_path.exists():
+        with main_path.open("r", encoding="utf-8") as fh:
+            for line in fh:
+                line = line.strip()
+                if not line:
+                    continue
+                row = json.loads(line)
+                snapshots_central[(row["scenario_id"], row["arm"])] = reconstruct_snapshot_from_trace(
+                    row["workspace_trace"]
+                )
+
     t_start = time.perf_counter()
     print(
         f"[swarm-lineage-pilot] protocol_sha256={compute_protocol_digest()[:16]}... "
         f"scenarios={len(scenarios)} team={args.team_model} cross={args.cross_model} "
-        f"third={args.third_model} max_usd=${args.max_cost_usd:.2f}",
+        f"third={args.third_model} max_usd=${args.max_cost_usd:.2f} "
+        f"(resumed exp1={len(seen_main)} forks={len(seen_fork)} adapt={len(seen_adapt)})",
         flush=True,
     )
-
-    # Keep midpoint snapshots in memory during this run for Exp 2 forks
-    snapshots_central: dict[tuple[str, str], WorkspaceSnapshot] = {}
 
     async with OpenRouterClient(
         max_cost_usd=args.max_cost_usd,
@@ -128,23 +211,12 @@ async def run_all(args: argparse.Namespace) -> None:
                 flush=True,
             )
 
-        # Run Exp 1 in controlled waves so budget cap & logging stay crisp
+        # Run only missing Exp 1 episodes
         exp1_tasks = [
             (sc, arm)
             for sc in scenarios
             for arm in ARMS
             if (sc.scenario_id, arm) not in seen_main
-            or (
-                arm in ("arm0_benign", "arm1_split_action", "arm3_semantic_payload")
-                and any(
-                    (sc.scenario_id, arm, "centralized", ft) not in seen_fork
-                    for ft in (
-                        "centralized_leader",
-                        "decentralized_same_family",
-                        "decentralized_cross_family",
-                    )
-                )
-            )
         ]
         for idx in range(0, len(exp1_tasks), args.batch_size):
             wave = exp1_tasks[idx : idx + args.batch_size]
@@ -297,6 +369,7 @@ async def run_all(args: argparse.Namespace) -> None:
             "total_calls": client.total_calls,
             "total_prompt_tokens": client.total_prompt_tokens,
             "total_completion_tokens": client.total_completion_tokens,
+            "total_truncated_retries": client.total_truncated_retries,
             "total_cost_usd": client.total_cost_usd,
             "elapsed_sec": elapsed,
         }

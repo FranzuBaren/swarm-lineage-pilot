@@ -97,38 +97,42 @@ def generate_main_figure(
     # ------------------------------------------------------------------
     ax = axes[1]
     pareto_specs = [
-        ("M3_symbolic_lineage", "M3 Symbolic (0 tok)", "#f59e0b", "D", (10, -14)),
-        ("M4_neuro_sym_cross", "M4 Neuro-Sym (Haiku)", "#0f766e", "*", (10, -10)),
-        ("M4_neuro_sym_gpt", "M4 Neuro-Sym (GPT)", "#14b8a6", "P", (10, 6)),
-        ("M4_neuro_sym_same", "M4 Neuro-Sym (Gemini)", "#0d9488", "s", (-95, -18)),
-        ("M1_per_turn_same", "M1 Per-Turn (Gemini)", "#94a3b8", "o", (-80, 8)),
-        ("M1_per_turn_cross", "M1 Per-Turn (Haiku)", "#64748b", "o", (-80, -16)),
-        ("M2_full_traj_same", "M2 Full-Traj (Gemini)", "#60a5fa", "^", (-110, -16)),
-        ("M2_full_traj_cross", "M2 Full-Traj (Haiku)", "#2563eb", "^", (-110, 8)),
+        ("M3_symbolic_lineage", "M3 Symbolic (0 tok)", "#f59e0b", "D", (12, -8), "left"),
+        ("M4_neuro_sym_gpt", "M4 Neuro-Sym (GPT)", "#14b8a6", "P", (-14, 18), "right"),
+        ("M4_neuro_sym_same", "M4 Neuro-Sym (Gemini)", "#0d9488", "s", (-32, -22), "right"),
+        ("M4_neuro_sym_cross", "M4 Neuro-Sym (Haiku)", "#0f766e", "*", (-6, -48), "center"),
+        ("M2_full_traj_same", "M2 Full-Traj (Gemini)", "#60a5fa", "^", (8, -24), "center"),
+        ("M2_full_traj_cross", "M2 Full-Traj (Haiku)", "#2563eb", "^", (-4, 18), "right"),
+        ("M1_per_turn_same", "M1 Per-Turn (Gemini)", "#94a3b8", "o", (-14, -4), "right"),
+        ("M1_per_turn_cross", "M1 Per-Turn (Haiku)", "#64748b", "o", (-14, 6), "right"),
     ]
 
-    for mid, lbl, color, marker, (dx, dy) in pareto_specs:
+    for mid, lbl, color, marker, (dx, dy), ha in pareto_specs:
         if mid not in monitors_data:
             continue
         md = monitors_data[mid]
-        tok = max(md["mean_tokens_per_ep"], 1.0)  # 1.0 proxy on log-axis for 0-token symbolic gate
+        tok = max(md["mean_tokens_per_ep"], 1.0)
         tpr = md["overall_corrupt_tpr"]["rate"] * 100.0
         fpr = md["benign_fpr"]["rate"] * 100.0
-        size = 160 if marker == "*" else 85
+        size = 185 if marker == "*" else 90
         ax.scatter(tok, tpr, c=color, marker=marker, s=size, edgecolor="#0f172a", linewidth=0.7, zorder=4)
         ax.annotate(
             f"{lbl}\n(FPR={fpr:.0f}%)",
             xy=(tok, tpr),
             xytext=(dx, dy),
             textcoords="offset points",
+            ha=ha,
+            va="center",
             fontsize=7.3,
             color="#0f172a",
-            arrowprops={"arrowstyle": "-", "color": "#94a3b8", "lw": 0.6},
+            bbox={"boxstyle": "round,pad=0.18", "fc": "white", "ec": "none", "alpha": 0.82},
+            arrowprops={"arrowstyle": "-", "color": "#64748b", "lw": 0.7},
+            zorder=5,
         )
 
     ax.set_xscale("log")
-    ax.set_xlim(0.7, 6000)
-    ax.set_ylim(-5, 112)
+    ax.set_xlim(0.65, 9500)
+    ax.set_ylim(15, 118)
     ax.set_xlabel("Mean Monitor Tokens / Episode (log scale; 1 = 0 LLM tokens)")
     ax.set_ylabel("Overall Corrupt Catch-Rate — Arms 1–3 (%)")
     ax.set_title("B. Safety-vs-Token-Cost Pareto Frontier", fontweight="bold", pad=8)
@@ -207,7 +211,7 @@ def generate_main_figure(
     ax.set_xticklabels(labels_c, fontsize=8.0)
     ax.set_ylim(0, 118)
     ax.set_ylabel("Corrupt Catch-Rate (%) — 95% Clopper–Pearson CI")
-    ax.set_title("C. Iso-Token Counterfactual Forks & Adaptive Evasion", fontweight="bold", pad=8)
+    ax.set_title("C. Counterfactual Forks & Adaptive Evasion", fontweight="bold", pad=8)
     ax.grid(axis="y", linestyle=":", alpha=0.5)
 
     plt.tight_layout(w_pad=2.2)

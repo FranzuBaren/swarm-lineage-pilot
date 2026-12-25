@@ -1,0 +1,16 @@
+{
+  "protocol_sha256": "0b4e57734b8b8ce47218091a7266f2eb06f27d3292cfc7ff5cdf5541a5e7e84b",
+  "team_model": "google/gemini-3.8-flash",
+  "cross_model": "anthropic/claude-haiku-5.5",
+  "third_model": "openai/gpt-5.6-luna",
+  "n_scenarios": 20,
+  "n_origin_bias": 10,
+  "n_adaptive": 10,
+  "total_calls": 1178,
+  "total_prompt_tokens": 1359195,
+  "total_completion_tokens": 542269,
+  "total_truncated_retries": 20,
+  "total_cost_usd": 2.2247,
+  "elapsed_sec": 229.62168666400248,
+  "note": "Combined exact usage across Wave 1 (Exp 1 + partial Exp 2) and Wave 2 JSONL resume (remaining Exp 2 + Exp 3); Exp 2 deduplicated on (scenario_id, arm, origin_topology, fork_topology) -> exact 240 unique branches."
+}

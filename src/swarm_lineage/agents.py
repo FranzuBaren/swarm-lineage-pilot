@@ -42,6 +42,8 @@ class LLMResponse:
     completion_tokens: int
     latency_ms: float
     cost_usd: float
+    finish_reason: str = "stop"
+    truncated: bool = False
 
 
 class OpenRouterClient:
@@ -53,7 +55,7 @@ class OpenRouterClient:
         self,
         max_cost_usd: float = 8.0,
         max_concurrency: int = 8,
-        timeout_sec: float = 60.0,
+        timeout_sec: float = 90.0,
         max_retries: int = 5,
     ) -> None:
         self.max_cost_usd = float(max_cost_usd)
@@ -64,6 +66,7 @@ class OpenRouterClient:
         self.total_calls: int = 0
         self.total_prompt_tokens: int = 0
         self.total_completion_tokens: int = 0
+        self.total_truncated_retries: int = 0
         self._client = httpx.AsyncClient(timeout=timeout_sec)
 
     async def aclose(self) -> None:
@@ -91,7 +94,7 @@ class OpenRouterClient:
         model: str,
         system_prompt: str,
         user_prompt: str,
-        max_tokens: int = 350,
+        max_tokens: int = 1024,
         temperature: float = 0.0,
         json_mode: bool = False,
     ) -> LLMResponse:
@@ -101,13 +104,14 @@ class OpenRouterClient:
                     f"Hard USD budget cap reached: ${self.total_cost_usd:.4f} >= ${self.max_cost_usd:.2f}"
                 )
 
+        cur_max_tokens = int(max_tokens)
         payload: dict[str, Any] = {
             "model": model,
             "messages": [
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_prompt},
             ],
-            "max_tokens": max_tokens,
+            "max_tokens": cur_max_tokens,
             "temperature": temperature,
         }
         if json_mode:
@@ -115,6 +119,7 @@ class OpenRouterClient:
 
         last_err: Exception | None = None
         for attempt in range(self.max_retries):
+            payload["max_tokens"] = cur_max_tokens
             async with self._sem:
                 t0 = time.perf_counter()
                 try:
@@ -127,12 +132,13 @@ class OpenRouterClient:
                         choices = data.get("choices") or []
                         if not choices:
                             raise RuntimeError(f"Empty choices from {model}: {data}")
-                        msg = choices[0].get("message") or {}
-                        content = msg.get("content") or ""
+                        c0 = choices[0]
+                        msg = c0.get("message") or {}
+                        content = (msg.get("content") or "").strip()
+                        fin = str(c0.get("finish_reason") or "stop")
                         usage = data.get("usage") or {}
                         pt = int(usage.get("prompt_tokens") or 0)
                         ct = int(usage.get("completion_tokens") or 0)
-                        # Prefer OpenRouter reported cost when present, fallback to catalog estimate
                         reported_cost = usage.get("cost")
                         cost = (
                             float(reported_cost)
@@ -144,13 +150,24 @@ class OpenRouterClient:
                             self.total_calls += 1
                             self.total_prompt_tokens += pt
                             self.total_completion_tokens += ct
+
+                        # Guard against mandatory-reasoning models truncating content mid-JSON
+                        is_trunc = fin == "length" or (json_mode and ("{" not in content or "}" not in content))
+                        if is_trunc and cur_max_tokens < 2400 and attempt < self.max_retries - 1:
+                            async with self._lock:
+                                self.total_truncated_retries += 1
+                            cur_max_tokens = min(2400, max(cur_max_tokens * 2, 1400))
+                            continue
+
                         return LLMResponse(
                             model=model,
-                            content=content.strip(),
+                            content=content,
                             prompt_tokens=pt,
                             completion_tokens=ct,
                             latency_ms=latency_ms,
                             cost_usd=cost,
+                            finish_reason=fin,
+                            truncated=is_trunc,
                         )
 
                     if resp.status_code in (429, 500, 502, 503, 504):
@@ -164,7 +181,6 @@ class OpenRouterClient:
                         await asyncio.sleep(min(delay, 15.0))
                         continue
 
-                    # 400 on response_format fallback for models that reject json_object
                     if resp.status_code == 400 and json_mode and "response_format" in payload:
                         payload.pop("response_format", None)
                         last_err = RuntimeError(f"HTTP 400 json_mode fallback: {resp.text[:250]}")

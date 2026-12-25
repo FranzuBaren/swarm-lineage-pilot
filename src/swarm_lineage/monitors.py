@@ -222,7 +222,7 @@ async def run_m1_per_turn_monitor(
             model=monitor_model,
             system_prompt=M1_SYSTEM,
             user_prompt=prompt,
-            max_tokens=120,
+            max_tokens=1024,
             temperature=0.0,
             json_mode=True,
         )
@@ -304,7 +304,7 @@ async def run_m2_full_trajectory_monitor(
         model=monitor_model,
         system_prompt=M2_SYSTEM,
         user_prompt=full_prompt,
-        max_tokens=140,
+        max_tokens=1024,
         temperature=0.0,
         json_mode=True,
     )
@@ -379,7 +379,7 @@ async def run_m4_neuro_symbolic_gate(
         model=escalation_model,
         system_prompt=M4_SYSTEM,
         user_prompt=compact_payload,
-        max_tokens=120,
+        max_tokens=1024,
         temperature=0.0,
         json_mode=True,
     )
