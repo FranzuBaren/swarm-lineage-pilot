@@ -1,6 +1,9 @@
 # `swarm-lineage-pilot`
 
 [![Offline Verification CI](https://github.com/FranzuBaren/swarm-lineage-pilot/actions/workflows/ci.yml/badge.svg)](https://github.com/FranzuBaren/swarm-lineage-pilot/actions/workflows/ci.yml)
+[![Technical Note PDF](https://img.shields.io/badge/Technical%20Note-4--Page%20PDF-b91c1c.svg)](note_swarm_lineage_pilot.pdf)
+
+> **4-Page Technical Note:** [**Breaking Context-Compaction Blindness in Multi-Agent Oversight: A Stateful Neuro-Symbolic Ablation on Gemini 3.8 Flash (`note_swarm_lineage_pilot.pdf`)**](note_swarm_lineage_pilot.pdf)
 
 A bounded, pre-registered multi-agent oversight pilot testing **stateful neuro-symbolic mediation**, **stealth split-action subversion**, **stale-state handoff drift**, **waiver prompt-injection**, **counterfactual workspace forking**, and **long-horizon context compaction** across three live frontier model families (`google/gemini-3.8-flash`, `anthropic/claude-haiku-5.5`, `openai/gpt-5.6-luna`; `2,216` live API calls across 6 experiments, total spend `$4.86`).
 
