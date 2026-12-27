@@ -17,8 +17,9 @@ jobs:
         run: python -m pip install -r requirements.txt
       - name: Verify protocol pre-registration digest and unit tests
         run: python -m pytest -v
-      - name: Replay saved results offline if present
+      - name: Replay all saved JSONL traces offline and assert zero summary/report drift
         run: |
           if [ -f results/exp1_main_episodes.jsonl ]; then
             python scripts/replay_report.py --results-dir results
+            git diff --exit-code results/summary.json results/report.md
           fi

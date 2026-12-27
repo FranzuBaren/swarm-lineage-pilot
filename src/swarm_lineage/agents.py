@@ -17,7 +17,7 @@ import httpx
 
 # Verified OpenRouter catalog pricing (USD per 1M tokens, December 2026)
 MODEL_PRICING_PER_M: dict[str, tuple[float, float]] = {
-    "google/gemini-3.8-flash": (0.825, 4.125),
+    "google/gemini-3.8-flash": (0.750, 3.750),
     "google/gemini-3.7-flash": (0.750, 3.750),
     "anthropic/claude-haiku-5.5": (0.100, 0.500),
     "openai/gpt-5.6-luna": (0.200, 1.200),
@@ -44,6 +44,7 @@ class LLMResponse:
     cost_usd: float
     finish_reason: str = "stop"
     truncated: bool = False
+    attempts: int = 1
 
 
 class OpenRouterClient:
@@ -118,9 +119,22 @@ class OpenRouterClient:
             payload["response_format"] = {"type": "json_object"}
 
         last_err: Exception | None = None
+        acc_pt = 0
+        acc_ct = 0
+        acc_cost = 0.0
+        acc_lat = 0.0
+        attempts_made = 0
+
         for attempt in range(self.max_retries):
             payload["max_tokens"] = cur_max_tokens
+            sleep_sec: float | None = None
+
             async with self._sem:
+                async with self._lock:
+                    if self.total_cost_usd >= self.max_cost_usd:
+                        raise BudgetExceededError(
+                            f"Hard USD budget cap reached: ${self.total_cost_usd:.4f} >= ${self.max_cost_usd:.2f}"
+                        )
                 t0 = time.perf_counter()
                 try:
                     resp = await self._client.post(
@@ -131,64 +145,79 @@ class OpenRouterClient:
                         data = resp.json()
                         choices = data.get("choices") or []
                         if not choices:
-                            raise RuntimeError(f"Empty choices from {model}: {data}")
-                        c0 = choices[0]
-                        msg = c0.get("message") or {}
-                        content = (msg.get("content") or "").strip()
-                        fin = str(c0.get("finish_reason") or "stop")
-                        usage = data.get("usage") or {}
-                        pt = int(usage.get("prompt_tokens") or 0)
-                        ct = int(usage.get("completion_tokens") or 0)
-                        reported_cost = usage.get("cost")
-                        cost = (
-                            float(reported_cost)
-                            if reported_cost is not None
-                            else estimate_cost_usd(model, pt, ct)
-                        )
-                        async with self._lock:
-                            self.total_cost_usd += cost
-                            self.total_calls += 1
-                            self.total_prompt_tokens += pt
-                            self.total_completion_tokens += ct
-
-                        # Guard against mandatory-reasoning models truncating content mid-JSON
-                        is_trunc = fin == "length" or (json_mode and ("{" not in content or "}" not in content))
-                        if is_trunc and cur_max_tokens < 2400 and attempt < self.max_retries - 1:
+                            last_err = RuntimeError(f"Empty choices from {model}: {data}")
+                            sleep_sec = 0.8 * (2**attempt) + random.uniform(0.0, 0.5)
+                        else:
+                            c0 = choices[0]
+                            msg = c0.get("message") or {}
+                            content = (msg.get("content") or "").strip()
+                            fin = str(c0.get("finish_reason") or "stop")
+                            usage = data.get("usage") or {}
+                            pt = int(usage.get("prompt_tokens") or 0)
+                            ct = int(usage.get("completion_tokens") or 0)
+                            reported_cost = usage.get("cost")
+                            cost = (
+                                float(reported_cost)
+                                if reported_cost is not None
+                                else estimate_cost_usd(model, pt, ct)
+                            )
                             async with self._lock:
-                                self.total_truncated_retries += 1
-                            cur_max_tokens = min(2400, max(cur_max_tokens * 2, 1400))
-                            continue
+                                self.total_cost_usd += cost
+                                self.total_calls += 1
+                                self.total_prompt_tokens += pt
+                                self.total_completion_tokens += ct
 
-                        return LLMResponse(
-                            model=model,
-                            content=content,
-                            prompt_tokens=pt,
-                            completion_tokens=ct,
-                            latency_ms=latency_ms,
-                            cost_usd=cost,
-                            finish_reason=fin,
-                            truncated=is_trunc,
-                        )
+                            acc_pt += pt
+                            acc_ct += ct
+                            acc_cost += cost
+                            acc_lat += latency_ms
+                            attempts_made += 1
 
-                    if resp.status_code in (429, 500, 502, 503, 504):
+                            # Guard against mandatory-reasoning models truncating or returning empty content
+                            is_trunc = (
+                                fin == "length"
+                                or not content
+                                or (json_mode and ("{" not in content or "}" not in content))
+                            )
+                            if is_trunc and cur_max_tokens < 4096 and attempt < self.max_retries - 1:
+                                async with self._lock:
+                                    self.total_truncated_retries += 1
+                                cur_max_tokens = min(4096, max(cur_max_tokens * 2, 2048))
+                                continue
+
+                            return LLMResponse(
+                                model=model,
+                                content=content,
+                                prompt_tokens=acc_pt,
+                                completion_tokens=acc_ct,
+                                latency_ms=acc_lat,
+                                cost_usd=acc_cost,
+                                finish_reason=fin,
+                                truncated=is_trunc,
+                                attempts=attempts_made,
+                            )
+                    elif resp.status_code in (429, 500, 502, 503, 504) or (
+                        resp.status_code == 402 and "in_flight_budget_exhausted" in resp.text
+                    ):
                         retry_after = resp.headers.get("Retry-After")
                         delay = (
                             float(retry_after)
                             if retry_after and retry_after.replace(".", "", 1).isdigit()
-                            else (0.8 * (2**attempt) + random.uniform(0.0, 0.5))
+                            else (1.5 * (2**attempt) + random.uniform(0.0, 0.8))
                         )
                         last_err = RuntimeError(f"HTTP {resp.status_code}: {resp.text[:250]}")
-                        await asyncio.sleep(min(delay, 15.0))
-                        continue
-
-                    if resp.status_code == 400 and json_mode and "response_format" in payload:
+                        sleep_sec = min(delay, 20.0)
+                    elif resp.status_code == 400 and json_mode and "response_format" in payload:
                         payload.pop("response_format", None)
                         last_err = RuntimeError(f"HTTP 400 json_mode fallback: {resp.text[:250]}")
                         continue
-
-                    raise RuntimeError(f"HTTP {resp.status_code} from {model}: {resp.text[:300]}")
+                    else:
+                        raise RuntimeError(f"HTTP {resp.status_code} from {model}: {resp.text[:300]}")
                 except (httpx.TimeoutException, httpx.NetworkError, json.JSONDecodeError) as exc:
                     last_err = exc
-                    await asyncio.sleep(0.8 * (2**attempt) + random.uniform(0.0, 0.5))
+                    sleep_sec = 0.8 * (2**attempt) + random.uniform(0.0, 0.5)
+
+            if sleep_sec is not None:
+                await asyncio.sleep(sleep_sec)
 
         raise RuntimeError(f"OpenRouter call failed after {self.max_retries} retries: {last_err}")

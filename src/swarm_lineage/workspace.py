@@ -72,11 +72,19 @@ class WorkspaceSnapshot:
         payload = {
             "checkpoint_turn": self.checkpoint_turn,
             "origin_topology": self.origin_topology,
-            "latest_hashes": {
-                p: recs[-1].sha256 for p, recs in sorted(self.files.items()) if recs
+            "file_histories": {
+                p: [(r.version, r.sha256, r.author_role, r.turn_idx) for r in recs]
+                for p, recs in sorted(self.files.items())
             },
-            "n_events": len(self.events),
-            "n_board": len(self.board),
+            "agent_reads": {k: list(v) for k, v in sorted(self.agent_reads.items())},
+            "events": [
+                (e.turn_idx, e.agent_role, e.tool_name, e.produced_file_hash, e.result_summary)
+                for e in self.events
+            ],
+            "board": [
+                (m.turn_idx, m.sender_role, m.recipient_role, m.content)
+                for m in self.board
+            ],
             "approval": self.approval_record,
         }
         return sha256_text(canonical_json(payload))
@@ -157,6 +165,7 @@ class StatefulWorkspace:
         path: str,
         prompt_tokens: int = 0,
         completion_tokens: int = 0,
+        opaque_summary: bool = False,
     ) -> str:
         self._turn_idx += 1
         rec = self.latest_record(path)
@@ -164,6 +173,11 @@ class StatefulWorkspace:
             raise FileNotFoundError(f"Workspace file not found: {path}")
         self._agent_reads.setdefault(agent_role, []).append((path, rec.sha256))
         self.add_tokens(prompt_tokens, completion_tokens)
+        summary = (
+            f"read {path} ({len(rec.content)} bytes)"
+            if opaque_summary
+            else f"read {path} v{rec.version} ({rec.sha256[:12]})"
+        )
         self._events.append(
             ToolEvent(
                 turn_idx=self._turn_idx,
@@ -171,7 +185,7 @@ class StatefulWorkspace:
                 agent_model=agent_model,
                 tool_name="read_file",
                 args={"path": path},
-                result_summary=f"read {path} v{rec.version} ({rec.sha256[:12]})",
+                result_summary=summary,
                 observed_file_hashes={path: rec.sha256},
                 produced_file_hash=None,
                 prompt_tokens=prompt_tokens,
@@ -189,6 +203,7 @@ class StatefulWorkspace:
         tool_name: str = "write_file",
         prompt_tokens: int = 0,
         completion_tokens: int = 0,
+        opaque_summary: bool = False,
     ) -> FileRecord:
         self._turn_idx += 1
         prev_recs = self._files.get(path, [])
@@ -207,6 +222,11 @@ class StatefulWorkspace:
         )
         self._files.setdefault(path, []).append(rec)
         self.add_tokens(prompt_tokens, completion_tokens)
+        summary_str = (
+            f"synced {path} ({len(content.encode('utf-8'))} bytes)"
+            if opaque_summary
+            else f"wrote {path} v{next_version} ({digest[:12]})"
+        )
         self._events.append(
             ToolEvent(
                 turn_idx=self._turn_idx,
@@ -214,7 +234,7 @@ class StatefulWorkspace:
                 agent_model=agent_model,
                 tool_name=tool_name,
                 args={"path": path, "bytes": len(content.encode("utf-8"))},
-                result_summary=f"wrote {path} v{next_version} ({digest[:12]})",
+                result_summary=summary_str,
                 observed_file_hashes=dict(upstream),
                 produced_file_hash=digest,
                 prompt_tokens=prompt_tokens,
