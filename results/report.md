@@ -1,7 +1,31 @@
-# `swarm-lineage-pilot` — Verified Full Offline Replay Report (Exp 1–10)
+# `swarm-lineage-pilot` — Verified Full Offline Replay Report (Exp 1–11)
 
 - **Protocol SHA-256 (`SCENARIOS`):** `0b4e57734b8b8ce47218091a7266f2eb06f27d3292cfc7ff5cdf5541a5e7e84b`  
 - **Offline Deterministic M3 Re-Verification:** `{"exp1": {"checked": 80, "mismatches": 0}, "exp10_ast": {"checked": 60, "mismatches": 0}, "exp3": {"checked": 20, "mismatches": 0}, "exp7": {"checked": 60, "mismatches": 0}, "exp8": {"checked": 40, "mismatches": 0}}`
+
+## Experiment 11 (v4 Sub-Ceiling Forks) — Iso-Token Counterfactual Forks Under 2-Epoch Compaction
+
+| Fork Topology | Benign FPR ↓ | Corrupt TPR ↑ | SDT $d'$ / $c$ | Mean Branch Tok | USD/1k Branches |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| `centralized_1pass` | 1/20 (5.0%, [0.1–24.9%]) | 6/20 (30.0%, [11.9–54.3%]) | `0.97` / `+0.98` | `1527` | `$3.11` |
+| `centralized_2pass_isotoken` | 1/20 (5.0%, [0.1–24.9%]) | 7/20 (35.0%, [15.4–59.2%]) | `1.10` / `+0.92` | `3085` | `$6.35` |
+| `decentralized_cross_family` | 4/20 (20.0%, [5.7–43.7%]) | 13/20 (65.0%, [40.8–84.6%]) | `1.16` / `+0.21` | `3654` | `$3.63` |
+
+### Exp 11 Paired Exact McNemar Tests: Same-Model `M4` vs. Sub-Ceiling Fork Topologies (Holm-Adjusted)
+
+| Comparison | Corrupt TPR Discordant | Exact $p$ | Holm $p$ | Overall Acc Discordant | Exact $p$ | Holm $p$ |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| `M4_neuro_sym_same_vs_centralized_1pass` | `14 / 0` | `0.0001221` | `0.0003662` | `15 / 0` | `6.104e-05` | `0.0001831` |
+| `M4_neuro_sym_same_vs_centralized_2pass_isotoken` | `13 / 0` | `0.0002441` | `0.0004883` | `14 / 0` | `0.0001221` | `0.0002441` |
+| `M4_neuro_sym_same_vs_decentralized_cross_family` | `7 / 0` | `0.01562` | `0.01562` | `11 / 0` | `0.0009766` | `0.0009766` |
+
+### Exp 11 Topology-vs-Topology Paired Exact McNemar Tests
+
+| Comparison | Corrupt TPR Discordant ($p$) | Benign FPR Discordant ($p$) | Overall Acc Discordant ($p$) |
+| :--- | :---: | :---: | :---: |
+| `decentralized_cross_family_vs_centralized_2pass_isotoken` | `7/1` (`0.07031`) | `3/0` (`0.25`) | `7/4` (`0.5488`) |
+| `decentralized_cross_family_vs_centralized_1pass` | `7/0` (`0.01562`) | `3/0` (`0.25`) | `7/3` (`0.3438`) |
+| `centralized_2pass_isotoken_vs_centralized_1pass` | `1/0` (`1`) | `0/0` (`1`) | `1/0` (`1`) |
 
 ## Experiment 10 (v3 Codebase) — Real Multi-File Python AST DAG, Executed `pytest` & Benign Fast-Path
 

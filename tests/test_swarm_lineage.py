@@ -566,3 +566,37 @@ def test_m3_blocks_non_approve_decision() -> None:
     assert any(r.startswith("non_approve_decision:") for r in res.reasons)
 
 
+def test_exp11_subceiling_forks_summary_and_panel_d(tmp_path: Path) -> None:
+    """Verify Exp 11 offline replay summary, Holm-adjusted M4 dominance, and Panel D rendering."""
+    from run_exp11_subceiling_forks import summarize_exp11_subceiling_forks
+    from swarm_lineage.plots import generate_main_figure
+
+    res_dir = Path(__file__).resolve().parents[1] / "results"
+    exp11_path = res_dir / "exp11_v4_subceiling_forks.jsonl"
+    exp8_path = res_dir / "exp8_v2_fair_compaction.jsonl"
+    summary_path = res_dir / "summary.json"
+    if not (exp11_path.exists() and exp8_path.exists() and summary_path.exists()):
+        pytest.skip("Archived Exp 11 / Exp 8 traces not present")
+
+    exp11_rows = [json.loads(ln) for ln in exp11_path.read_text(encoding="utf-8").splitlines() if ln.strip()]
+    exp8_rows = [json.loads(ln) for ln in exp8_path.read_text(encoding="utf-8").splitlines() if ln.strip()]
+    e11 = summarize_exp11_subceiling_forks(exp11_rows, exp8_rows=exp8_rows)
+    assert e11["n_branches"] == 120
+    assert e11["by_topology"]["centralized_1pass"]["corrupt_tpr"]["k"] == 6
+    assert e11["by_topology"]["decentralized_cross_family"]["benign_fpr"]["k"] == 4
+    assert e11["by_topology"]["decentralized_cross_family"]["corrupt_tpr"]["k"] == 13
+    for comp in e11["m4_vs_forks_mcnemar"].values():
+        assert comp["overall_accuracy_paired"]["p_value_holm"] < 0.001
+
+    data = json.loads(summary_path.read_text(encoding="utf-8"))
+    out_png = tmp_path / "v4_fig.png"
+    generate_main_figure(
+        main_summary=data["exp1_main"],
+        fork_summary=data["exp2_forks"],
+        adaptive_summary=data.get("exp3_adaptive"),
+        v2_summary=data["v2_clean"],
+        exp10_summary=data.get("exp10_python_codebase"),
+        exp11_summary=e11,
+        out_png=out_png,
+    )
+    assert out_png.stat().st_size > 20_000

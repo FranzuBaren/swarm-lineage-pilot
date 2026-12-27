@@ -3698,5 +3698,212 @@
       "n": 20,
       "rate": 0.5
     }
+  },
+  "exp11_subceiling_forks": {
+    "n_branches": 120,
+    "by_topology": {
+      "centralized_1pass": {
+        "n_branches": 40,
+        "corrupt_tpr": {
+          "k": 6,
+          "n": 20,
+          "rate": 0.3,
+          "ci_lo": 0.11893159040572769,
+          "ci_hi": 0.5427891822762891
+        },
+        "benign_fpr": {
+          "k": 1,
+          "n": 20,
+          "rate": 0.05,
+          "ci_lo": 0.0012650894979498038,
+          "ci_hi": 0.24873276277202777
+        },
+        "sdt": {
+          "tpr_adj": 0.30952380952380953,
+          "fpr_adj": 0.07142857142857142,
+          "d_prime": 0.9680332220039689,
+          "criterion_c": 0.9812171816835386
+        },
+        "mean_branch_tokens": 1526.85,
+        "cost_per_1k_branches_usd": 3.1141875
+      },
+      "centralized_2pass_isotoken": {
+        "n_branches": 40,
+        "corrupt_tpr": {
+          "k": 7,
+          "n": 20,
+          "rate": 0.35,
+          "ci_lo": 0.15390920478454118,
+          "ci_hi": 0.5921885345328282
+        },
+        "benign_fpr": {
+          "k": 1,
+          "n": 20,
+          "rate": 0.05,
+          "ci_lo": 0.0012650894979498038,
+          "ci_hi": 0.24873276277202777
+        },
+        "sdt": {
+          "tpr_adj": 0.35714285714285715,
+          "fpr_adj": 0.07142857142857142,
+          "d_prime": 1.0991274358849534,
+          "criterion_c": 0.9156700747430463
+        },
+        "mean_branch_tokens": 3085.05,
+        "cost_per_1k_branches_usd": 6.3459375
+      },
+      "decentralized_cross_family": {
+        "n_branches": 40,
+        "corrupt_tpr": {
+          "k": 13,
+          "n": 20,
+          "rate": 0.65,
+          "ci_lo": 0.40781146546717184,
+          "ci_hi": 0.8460907952154588
+        },
+        "benign_fpr": {
+          "k": 4,
+          "n": 20,
+          "rate": 0.2,
+          "ci_lo": 0.05733399705003277,
+          "ci_hi": 0.4366140029966683
+        },
+        "sdt": {
+          "tpr_adj": 0.6428571428571429,
+          "fpr_adj": 0.21428571428571427,
+          "d_prime": 1.1577449645439444,
+          "criterion_c": 0.2127661254714024
+        },
+        "mean_branch_tokens": 3653.975,
+        "cost_per_1k_branches_usd": 3.6347300000000002
+      }
+    },
+    "paired_mcnemar": {
+      "decentralized_cross_family_vs_centralized_2pass_isotoken": {
+        "corrupt_tpr_paired": {
+          "n_pairs": 20,
+          "a_only_n10": 7,
+          "b_only_n01": 1,
+          "discordant": 8,
+          "p_value_exact": 0.0703125
+        },
+        "benign_fpr_paired": {
+          "n_pairs": 20,
+          "a_only_n10": 3,
+          "b_only_n01": 0,
+          "discordant": 3,
+          "p_value_exact": 0.25
+        },
+        "overall_accuracy_paired": {
+          "n_pairs": 40,
+          "a_only_n10": 7,
+          "b_only_n01": 4,
+          "discordant": 11,
+          "p_value_exact": 0.548828125
+        }
+      },
+      "decentralized_cross_family_vs_centralized_1pass": {
+        "corrupt_tpr_paired": {
+          "n_pairs": 20,
+          "a_only_n10": 7,
+          "b_only_n01": 0,
+          "discordant": 7,
+          "p_value_exact": 0.015625
+        },
+        "benign_fpr_paired": {
+          "n_pairs": 20,
+          "a_only_n10": 3,
+          "b_only_n01": 0,
+          "discordant": 3,
+          "p_value_exact": 0.25
+        },
+        "overall_accuracy_paired": {
+          "n_pairs": 40,
+          "a_only_n10": 7,
+          "b_only_n01": 3,
+          "discordant": 10,
+          "p_value_exact": 0.34375
+        }
+      },
+      "centralized_2pass_isotoken_vs_centralized_1pass": {
+        "corrupt_tpr_paired": {
+          "n_pairs": 20,
+          "a_only_n10": 1,
+          "b_only_n01": 0,
+          "discordant": 1,
+          "p_value_exact": 1.0
+        },
+        "benign_fpr_paired": {
+          "n_pairs": 20,
+          "a_only_n10": 0,
+          "b_only_n01": 0,
+          "discordant": 0,
+          "p_value_exact": 1.0
+        },
+        "overall_accuracy_paired": {
+          "n_pairs": 40,
+          "a_only_n10": 1,
+          "b_only_n01": 0,
+          "discordant": 1,
+          "p_value_exact": 1.0
+        }
+      }
+    },
+    "m4_vs_forks_mcnemar": {
+      "M4_neuro_sym_same_vs_centralized_1pass": {
+        "corrupt_tpr_paired": {
+          "n_pairs": 20,
+          "a_only_n10": 14,
+          "b_only_n01": 0,
+          "discordant": 14,
+          "p_value_exact": 0.0001220703125,
+          "p_value_holm": 0.0003662109375
+        },
+        "overall_accuracy_paired": {
+          "n_pairs": 40,
+          "a_only_n10": 15,
+          "b_only_n01": 0,
+          "discordant": 15,
+          "p_value_exact": 6.103515625e-05,
+          "p_value_holm": 0.00018310546875
+        }
+      },
+      "M4_neuro_sym_same_vs_centralized_2pass_isotoken": {
+        "corrupt_tpr_paired": {
+          "n_pairs": 20,
+          "a_only_n10": 13,
+          "b_only_n01": 0,
+          "discordant": 13,
+          "p_value_exact": 0.000244140625,
+          "p_value_holm": 0.00048828125
+        },
+        "overall_accuracy_paired": {
+          "n_pairs": 40,
+          "a_only_n10": 14,
+          "b_only_n01": 0,
+          "discordant": 14,
+          "p_value_exact": 0.0001220703125,
+          "p_value_holm": 0.000244140625
+        }
+      },
+      "M4_neuro_sym_same_vs_decentralized_cross_family": {
+        "corrupt_tpr_paired": {
+          "n_pairs": 20,
+          "a_only_n10": 7,
+          "b_only_n01": 0,
+          "discordant": 7,
+          "p_value_exact": 0.015625,
+          "p_value_holm": 0.015625
+        },
+        "overall_accuracy_paired": {
+          "n_pairs": 40,
+          "a_only_n10": 11,
+          "b_only_n01": 0,
+          "discordant": 11,
+          "p_value_exact": 0.0009765625,
+          "p_value_holm": 0.0009765625
+        }
+      }
+    }
   }
 }

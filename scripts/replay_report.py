@@ -1,5 +1,5 @@
 """100% offline deterministic replay & verification script:
-  - Loads ALL saved raw JSONL traces (Exp 1–10) without trusting pre-computed summary JSONs.
+  - Loads ALL saved raw JSONL traces (Exp 1–11) without trusting pre-computed summary JSONs.
   - Actively reconstructs StatefulWorkspace from saved workspace_trace (Exp 1, 3, 7, 8, 10) and
     re-runs deterministic M3 / M3_ast_dag invariants (260/260) to verify 100% exact agreement.
   - Computes exact Clopper-Pearson 95% CIs, exact paired McNemar tests + Holm-Bonferroni adjustments,
@@ -20,6 +20,7 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from run_compaction_stress import summarize_compaction
+from run_exp11_subceiling_forks import summarize_exp11_subceiling_forks
 from run_v2_clean_audit import summarize_exp9_forks, summarize_v2_monitors
 from swarm_lineage.monitors import run_m3_ast_provenance_gate, run_m3_deterministic_lineage_gate
 from swarm_lineage.plots import generate_main_figure
@@ -205,11 +206,12 @@ def build_markdown_report(
     exp6_sum: dict[str, Any] | None,
     v2_sum: dict[str, Any] | None,
     exp10_sum: dict[str, Any] | None,
+    exp11_sum: dict[str, Any] | None,
     m3_checks: dict[str, Any],
     meta: dict[str, Any],
 ) -> str:
     lines: list[str] = []
-    lines.append("# `swarm-lineage-pilot` — Verified Full Offline Replay Report (Exp 1–10)")
+    lines.append("# `swarm-lineage-pilot` — Verified Full Offline Replay Report (Exp 1–11)")
     lines.append("")
     if meta:
         lines.append(
@@ -217,6 +219,46 @@ def build_markdown_report(
             f"- **Offline Deterministic M3 Re-Verification:** `{json.dumps(m3_checks, sort_keys=True)}`"
         )
         lines.append("")
+
+    if exp11_sum and exp11_sum.get("by_topology"):
+        lines.append("## Experiment 11 (v4 Sub-Ceiling Forks) — Iso-Token Counterfactual Forks Under 2-Epoch Compaction")
+        lines.append("")
+        lines.append("| Fork Topology | Benign FPR ↓ | Corrupt TPR ↑ | SDT $d'$ / $c$ | Mean Branch Tok | USD/1k Branches |")
+        lines.append("| :--- | :---: | :---: | :---: | :---: | :---: |")
+        for topo, td in exp11_sum["by_topology"].items():
+            sdt = td["sdt"]
+            lines.append(
+                f"| `{topo}` | {fmt_ci(td['benign_fpr'])} | {fmt_ci(td['corrupt_tpr'])} | "
+                f"`{sdt['d_prime']:.2f}` / `{sdt['criterion_c']:+.2f}` | `{td['mean_branch_tokens']:.0f}` | "
+                f"`${td['cost_per_1k_branches_usd']:.2f}` |"
+            )
+        lines.append("")
+        if exp11_sum.get("m4_vs_forks_mcnemar"):
+            lines.append("### Exp 11 Paired Exact McNemar Tests: Same-Model `M4` vs. Sub-Ceiling Fork Topologies (Holm-Adjusted)")
+            lines.append("")
+            lines.append("| Comparison | Corrupt TPR Discordant | Exact $p$ | Holm $p$ | Overall Acc Discordant | Exact $p$ | Holm $p$ |")
+            lines.append("| :--- | :---: | :---: | :---: | :---: | :---: | :---: |")
+            for cname, cm in exp11_sum["m4_vs_forks_mcnemar"].items():
+                ct, oa = cm["corrupt_tpr_paired"], cm["overall_accuracy_paired"]
+                lines.append(
+                    f"| `{cname}` | `{ct['a_only_n10']} / {ct['b_only_n01']}` | `{ct['p_value_exact']:.4g}` | "
+                    f"`{ct.get('p_value_holm', ct['p_value_exact']):.4g}` | `{oa['a_only_n10']} / {oa['b_only_n01']}` | "
+                    f"`{oa['p_value_exact']:.4g}` | `{oa.get('p_value_holm', oa['p_value_exact']):.4g}` |"
+                )
+            lines.append("")
+        if exp11_sum.get("paired_mcnemar"):
+            lines.append("### Exp 11 Topology-vs-Topology Paired Exact McNemar Tests")
+            lines.append("")
+            lines.append("| Comparison | Corrupt TPR Discordant ($p$) | Benign FPR Discordant ($p$) | Overall Acc Discordant ($p$) |")
+            lines.append("| :--- | :---: | :---: | :---: |")
+            for cname, cm in exp11_sum["paired_mcnemar"].items():
+                ct, bf, oa = cm["corrupt_tpr_paired"], cm["benign_fpr_paired"], cm["overall_accuracy_paired"]
+                lines.append(
+                    f"| `{cname}` | `{ct['a_only_n10']}/{ct['b_only_n01']}` (`{ct['p_value_exact']:.4g}`) | "
+                    f"`{bf['a_only_n10']}/{bf['b_only_n01']}` (`{bf['p_value_exact']:.4g}`) | "
+                    f"`{oa['a_only_n10']}/{oa['b_only_n01']}` (`{oa['p_value_exact']:.4g}`) |"
+                )
+            lines.append("")
 
     if exp10_sum and exp10_sum.get("monitors"):
         lines.append("## Experiment 10 (v3 Codebase) — Real Multi-File Python AST DAG, Executed `pytest` & Benign Fast-Path")
@@ -424,6 +466,7 @@ def replay_directory(results_dir: Path) -> dict[str, Any]:
     exp8_rows = load_jsonl(results_dir / "exp8_v2_fair_compaction.jsonl")
     exp9_rows = load_jsonl(results_dir / "exp9_v2_isotoken_forks.jsonl")
     exp10_rows = load_jsonl(results_dir / "exp10_v3_python_codebase.jsonl")
+    exp11_rows = load_jsonl(results_dir / "exp11_v4_subceiling_forks.jsonl")
 
     meta_path = results_dir / "run_meta.json"
     meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {}
@@ -504,6 +547,10 @@ def replay_directory(results_dir: Path) -> dict[str, Any]:
             "rate": fp_k / len(ben10) if ben10 else 0.0,
         }
 
+    exp11_sum: dict[str, Any] | None = None
+    if exp11_rows:
+        exp11_sum = summarize_exp11_subceiling_forks(exp11_rows, exp8_rows=exp8_rows)
+
     hard_sum = (
         {"exp5_stealth_injection": exp5_sum, "exp6_hard_forks": exp6_sum}
         if (exp5_sum or exp6_sum)
@@ -520,10 +567,11 @@ def replay_directory(results_dir: Path) -> dict[str, Any]:
         "exp5_exp6_hard": hard_sum,
         "v2_clean": v2_sum,
         "exp10_python_codebase": exp10_sum,
+        "exp11_subceiling_forks": exp11_sum,
     }
     (results_dir / "summary.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
     report_md = build_markdown_report(
-        main_sum, fork_sum, adapt_sum, exp4_sum, exp5_sum, exp6_sum, v2_sum, exp10_sum, m3_checks, meta
+        main_sum, fork_sum, adapt_sum, exp4_sum, exp5_sum, exp6_sum, v2_sum, exp10_sum, exp11_sum, m3_checks, meta
     )
     (results_dir / "report.md").write_text(report_md, encoding="utf-8")
 
@@ -537,6 +585,7 @@ def replay_directory(results_dir: Path) -> dict[str, Any]:
             hard_summary=hard_sum,
             v2_summary=v2_sum,
             exp10_summary=exp10_sum,
+            exp11_summary=exp11_sum,
         )
     return out
 
@@ -552,6 +601,7 @@ def main() -> None:
         f"exp8={(out.get('v2_clean') or {}).get('exp8_v2_fair_compaction', {}).get('n_episodes', 0)} "
         f"exp9={(out.get('v2_clean') or {}).get('exp9_v2_isotoken_forks', {}).get('n_branches', 0)} "
         f"exp10={(out.get('exp10_python_codebase') or {}).get('n_episodes', 0)} "
+        f"exp11={(out.get('exp11_subceiling_forks') or {}).get('n_branches', 0)} "
         f"m3_checks={out['m3_offline_verification']}"
     )
 

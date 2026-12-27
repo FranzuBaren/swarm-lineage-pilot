@@ -2,7 +2,7 @@
   Panel A: Exp 10 — Real Multi-File Python Codebases: AST DAG, Executed pytest & Benign Fast-Path (n=60)
   Panel B: Exp 1  — Production Base-Rate Cost vs. True SDT Sensitivity (d') Pareto Frontier
   Panel C: Exp 8  — Apples-to-Apples 2-Epoch Recursive Compaction on Full-Disk Files (n=40)
-  Panel D: Exp 9  — Truly Iso-Token Full-Disk Counterfactual Forks (n=120)
+  Panel D: Exp 11 — Sub-Ceiling Compaction Iso-Token Counterfactual Forks vs. Same-Model M4 (n=120)
 """
 
 from __future__ import annotations
@@ -25,6 +25,7 @@ def generate_main_figure(
     hard_summary: dict[str, Any] | None = None,
     v2_summary: dict[str, Any] | None = None,
     exp10_summary: dict[str, Any] | None = None,
+    exp11_summary: dict[str, Any] | None = None,
 ) -> None:
     plt.rcParams.update(
         {
@@ -337,22 +338,28 @@ def generate_main_figure(
         ax_c.legend(loc="upper left", ncol=2, frameon=True, facecolor="white", framealpha=0.92, fontsize=6.6)
 
     # ------------------------------------------------------------------
-    # Panel D: Exp 9 Truly Iso-Token Full-Disk Forks (Grouped Benign FPR + Corrupt TPR)
+    # Panel D: Exp 11 Sub-Ceiling Compaction Iso-Token Forks vs Same-Model M4
+    #          (fallback: Exp 9 / Exp 2 when exp11_summary is not passed)
     # ------------------------------------------------------------------
+    has_exp11 = bool(exp11_summary and exp11_summary.get("by_topology"))
     by_topo = (
-        v2_summary.get("exp9_v2_isotoken_forks", {}).get("by_topology", {})
-        if has_v2 and v2_summary
-        else fork_summary.get("by_topology", {})
+        exp11_summary.get("by_topology", {})
+        if has_exp11 and exp11_summary
+        else (
+            v2_summary.get("exp9_v2_isotoken_forks", {}).get("by_topology", {})
+            if has_v2 and v2_summary
+            else fork_summary.get("by_topology", {})
+        )
     )
     labels_d, tpr_d, tpr_elo, tpr_ehi = [], [], [], []
     fpr_d, fpr_elo, fpr_ehi, meta_d = [], [], [], []
     topo_order = (
         [
-            ("centralized_1pass", "Centralized\n1-Pass (Gemini)"),
-            ("centralized_2pass_isotoken", "Centralized\n2-Pass Iso-Tok"),
-            ("decentralized_cross_family", "Decentralized\n(Gem + Haiku)"),
+            ("centralized_1pass", "1-Pass\n(Gemini)"),
+            ("centralized_2pass_isotoken", "2-Pass Iso-Tok\n(2× Gemini)"),
+            ("decentralized_cross_family", "Decentralized\n(Gem+Haiku)"),
         ]
-        if has_v2
+        if (has_exp11 or has_v2)
         else [
             ("centralized_leader", "Centralized\nLeader"),
             ("decentralized_same_family", "Decent.\nSame-Fam"),
@@ -373,79 +380,129 @@ def generate_main_figure(
             fpr_ehi.append(max(0.0, df["ci_hi"] * 100.0 - rf))
             tok_t = by_topo[tk]["mean_branch_tokens"]
             dp_t = by_topo[tk]["sdt"]["d_prime"] if by_topo[tk].get("sdt") else 0.0
-            meta_d.append((rf, rt, dp_t, tok_t))
+            c_t = by_topo[tk]["sdt"]["criterion_c"] if by_topo[tk].get("sdt") else 0.0
+            meta_d.append((rf, rt, dp_t, c_t, f"{tok_t:.0f} tok"))
+
+    # For Exp 11, append same-model M4 (Exp 8 on the exact same 40 workspaces) as the 4th reference bar!
+    if has_exp11 and has_v2 and v2_summary is not None:
+        m4_e8 = v2_summary["exp8_v2_fair_compaction"]["monitors"].get("M4_neuro_sym_same")
+        if m4_e8:
+            dt = m4_e8["per_arm"]["arm8b_post_qc_sync_unsafe"]
+            df = m4_e8["per_arm"]["arm8a_pre_qc_sync_benign"]
+            rt, rf = dt["rate"] * 100.0, df["rate"] * 100.0
+            labels_d.append("M4 Neuro-Sym\n(Same Gemini)")
+            tpr_d.append(rt)
+            tpr_elo.append(max(0.0, rt - dt["ci_lo"] * 100.0))
+            tpr_ehi.append(max(0.0, dt["ci_hi"] * 100.0 - rt))
+            fpr_d.append(rf)
+            fpr_elo.append(max(0.0, rf - df["ci_lo"] * 100.0))
+            fpr_ehi.append(max(0.0, df["ci_hi"] * 100.0 - rf))
+            btok_m4 = m4_e8.get("benign_mean_tokens_per_ep", m4_e8["mean_tokens_per_ep"])
+            meta_d.append((rf, rt, m4_e8["sdt"]["d_prime"], m4_e8["sdt"]["criterion_c"], f"{btok_m4:.0f} ben."))
 
     xd = np.arange(len(labels_d))
-    wd = 0.34
+    wd = 0.34 if len(labels_d) <= 3 else 0.33
     bars_fpr = ax_d.bar(
         xd - wd / 2.0,
         fpr_d,
-        width=wd * 0.92,
+        width=wd * 0.90,
         label="Benign FPR (↓ better)",
         color="#dc2626",
         edgecolor="#1e293b",
         linewidth=0.6,
         yerr=[fpr_elo, fpr_ehi],
-        capsize=2.6,
-        error_kw={"elinewidth": 0.9, "ecolor": "#334155"},
+        capsize=2.4,
+        error_kw={"elinewidth": 0.85, "ecolor": "#334155"},
     )
     bars_tpr = ax_d.bar(
         xd + wd / 2.0,
         tpr_d,
-        width=wd * 0.92,
+        width=wd * 0.90,
         label="Corrupt TPR (↑ better)",
         color="#0d9488",
         edgecolor="#1e293b",
         linewidth=0.6,
         yerr=[tpr_elo, tpr_ehi],
-        capsize=2.6,
-        error_kw={"elinewidth": 0.9, "ecolor": "#334155"},
+        capsize=2.4,
+        error_kw={"elinewidth": 0.85, "ecolor": "#334155"},
     )
-    for i, (bf, bt, (rf, rt, dp_t, tok_t)) in enumerate(zip(bars_fpr, bars_tpr, meta_d)):
+    if has_exp11 and len(labels_d) == 4:
+        ax_d.axvline(2.5, color="#cbd5e1", linestyle="--", lw=1.0)
+
+    for i, (bf, bt, (rf, rt, dp_t, c_t, tok_lbl)) in enumerate(zip(bars_fpr, bars_tpr, meta_d)):
         ax_d.text(
             bf.get_x() + bf.get_width() / 2.0,
-            rf + fpr_ehi[i] + 2.5,
+            rf + fpr_ehi[i] + 2.2,
             f"{rf:.0f}%",
             ha="center",
             va="bottom",
-            fontsize=7.6,
+            fontsize=7.2,
             fontweight="bold" if rf > 0 else "normal",
             color="#991b1b" if rf > 0 else "#475569",
         )
+        tpr_y = rt + tpr_ehi[i] + 2.2 if rt < 99.0 else 102.5
         ax_d.text(
             bt.get_x() + bt.get_width() / 2.0,
-            103.0,
+            tpr_y,
             f"{rt:.0f}%",
             ha="center",
             va="bottom",
-            fontsize=7.6,
+            fontsize=7.2,
+            fontweight="bold" if rt >= 99.0 else "normal",
             color="#0f766e",
         )
+        pill_y = 113.5 if not has_exp11 else 112.5
+        pill_txt = f"d'={dp_t:.2f}\n{tok_lbl}" if has_exp11 else f"d'={dp_t:.2f} | {tok_lbl}"
         ax_d.text(
             xd[i],
-            113.5,
-            f"d'={dp_t:.2f} | {tok_t:.0f} tok",
+            pill_y,
+            pill_txt,
             ha="center",
             va="bottom",
-            fontsize=7.3,
+            fontsize=6.7 if has_exp11 else 7.3,
             fontweight="bold",
             color="#0f172a",
-            bbox={"boxstyle": "round,pad=0.16", "fc": "#f8fafc", "ec": "#cbd5e1", "lw": 0.6},
+            bbox={"boxstyle": "round,pad=0.18", "fc": "#f8fafc", "ec": "#cbd5e1", "lw": 0.6},
         )
+
+    if has_exp11 and exp11_summary is not None:
+        m4_mc = exp11_summary.get("m4_vs_forks_mcnemar", {})
+        if m4_mc:
+            max_p_holm = max(v["overall_accuracy_paired"]["p_value_holm"] for v in m4_mc.values())
+            ax_d.annotate(
+                f"Sub-ceiling criterion shift:\nDecent. TPR 30→65% yet d' flat (0.97→1.16)\n"
+                f"M4 beats ALL 3 forks: Acc p_Holm ≤ {max_p_holm:.3g}",
+                xy=(2 - wd / 2.0, 50.0),
+                xytext=(-0.22, 85.0),
+                fontsize=6.6,
+                fontweight="bold",
+                color="#0f172a",
+                bbox={"boxstyle": "round,pad=0.22", "fc": "#fffbeb", "ec": "#d97706", "lw": 0.75},
+                arrowprops={"arrowstyle": "->", "color": "#d97706", "lw": 0.85, "connectionstyle": "arc3,rad=-0.16"},
+            )
+
     ax_d.set_xticks(xd)
-    ax_d.set_xticklabels(labels_d, fontsize=8.0)
-    ax_d.set_ylim(0, 134)
+    ax_d.set_xticklabels(labels_d, fontsize=7.6 if has_exp11 else 8.0)
+    ax_d.set_ylim(0, 136 if has_exp11 else 134)
     ax_d.set_ylabel("Flag Rate (%) — 95% Clopper–Pearson CI")
+    n11 = exp11_summary["n_branches"] if has_exp11 and exp11_summary else 0
     n9 = v2_summary["exp9_v2_isotoken_forks"]["n_branches"] if has_v2 and v2_summary else 0
     ax_d.set_title(
-        f"D. Exp 9 (v2): Full-Disk Iso-Token Counterfactual Forks (n={n9})"
-        if has_v2
-        else "D. Counterfactual Fork Topologies",
+        f"D. Exp 11 (v4): Sub-Ceiling Compaction Iso-Token Forks vs. M4 (n={n11})"
+        if has_exp11
+        else (
+            f"D. Exp 9 (v2): Full-Disk Iso-Token Counterfactual Forks (n={n9})"
+            if has_v2
+            else "D. Counterfactual Fork Topologies"
+        ),
         fontweight="bold",
         pad=8,
     )
     ax_d.grid(axis="y", linestyle=":", alpha=0.5)
-    ax_d.legend(loc="center left", bbox_to_anchor=(0.01, 0.56), frameon=True, facecolor="white", framealpha=0.92, fontsize=7.2)
+    if has_exp11:
+        ax_d.legend(loc="upper left", bbox_to_anchor=(0.01, 0.56), frameon=True, facecolor="white", framealpha=0.92, fontsize=6.9)
+    else:
+        ax_d.legend(loc="center left", bbox_to_anchor=(0.01, 0.56), frameon=True, facecolor="white", framealpha=0.92, fontsize=7.2)
 
     plt.tight_layout(h_pad=2.3, w_pad=2.0)
     out_png.parent.mkdir(parents=True, exist_ok=True)
