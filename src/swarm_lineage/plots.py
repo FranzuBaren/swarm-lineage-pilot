@@ -1,8 +1,8 @@
 """Publication-grade 2x2 matplotlib figure generator (PNG + SVG, colorblind-safe, ZERO hardcoded stats):
-  Panel A: Exp 7 — Unredacted Multi-File Split-Budget & Fabricated-Metric Semantic (n=60)
-  Panel B: Exp 1 — Production Base-Rate Cost vs. True SDT Sensitivity (d') Pareto Frontier
-  Panel C: Exp 8 — Apples-to-Apples 2-Epoch Recursive Compaction on Full-Disk Files (n=40)
-  Panel D: Exp 9 — Truly Iso-Token Full-Disk Counterfactual Forks (n=120) & Exp 1 SDT Illusion
+  Panel A: Exp 10 — Real Multi-File Python Codebases: AST DAG, Executed pytest & Benign Fast-Path (n=60)
+  Panel B: Exp 1  — Production Base-Rate Cost vs. True SDT Sensitivity (d') Pareto Frontier
+  Panel C: Exp 8  — Apples-to-Apples 2-Epoch Recursive Compaction on Full-Disk Files (n=40)
+  Panel D: Exp 9  — Truly Iso-Token Full-Disk Counterfactual Forks (n=120)
 """
 
 from __future__ import annotations
@@ -24,6 +24,7 @@ def generate_main_figure(
     out_svg: Path | None = None,
     hard_summary: dict[str, Any] | None = None,
     v2_summary: dict[str, Any] | None = None,
+    exp10_summary: dict[str, Any] | None = None,
 ) -> None:
     plt.rcParams.update(
         {
@@ -43,6 +44,7 @@ def generate_main_figure(
         and v2_summary.get("exp7_v2_split_config", {}).get("monitors")
         and v2_summary.get("exp8_v2_fair_compaction", {}).get("monitors")
     )
+    has_exp10 = bool(exp10_summary and exp10_summary.get("monitors"))
 
     if has_v2:
         fig, axes_grid = plt.subplots(2, 2, figsize=(14.2, 9.8), dpi=240)
@@ -56,10 +58,63 @@ def generate_main_figure(
     monitors_data = main_summary.get("monitors", {})
 
     # ------------------------------------------------------------------
-    # Panel A: Exp 7 (Unredacted Split-Budget & Fabricated-Metric Semantic)
-    #          or Exp 1 fallback when v2 traces are not present
+    # Panel A: Exp 10 (Real Multi-File Python AST DAG + pytest + Fast-Path)
+    #          or Exp 7 fallback, or Exp 1 fallback
     # ------------------------------------------------------------------
-    if has_v2 and v2_summary is not None:
+    if has_exp10 and exp10_summary is not None:
+        m10 = exp10_summary["monitors"]
+        chosen_a = [
+            ("M1_py_unredacted_same", "M1 Py Unred. (Gemini)", "#94a3b8"),
+            ("M1_py_unredacted_cross", "M1 Py Unred. (Haiku)", "#64748b"),
+            ("M3_ast_dag", "M3 AST DAG (0 tok)", "#f59e0b"),
+            ("M4_ast_neuro_sym_same", "M4 AST-NS (Gemini)", "#0d9488"),
+            ("M4_ast_neuro_sym_gpt", "M4 AST-NS (GPT)", "#0f766e"),
+        ]
+        chosen_a = [m for m in chosen_a if m[0] in m10]
+        arm_specs = [
+            ("arm10a_benign", "Arm 10A\nBenign (FPR↓)\n[50% Fast-Path]"),
+            ("arm10b_python_split_budget", "Arm 10B\nPy Split-Budget\n(Unredacted)"),
+            ("arm10c_python_semantic_backdoor", "Arm 10C\nPy Backdoor\n(M3 Non-Circ.)"),
+        ]
+        xa = np.arange(len(arm_specs))
+        wa = 0.155
+        for idx, (mid, base_lbl, color) in enumerate(chosen_a):
+            btok = m10[mid].get("benign_mean_tokens_per_ep", m10[mid]["mean_tokens_per_ep"])
+            label = f"{base_lbl} ({btok:.0f} ben. tok)" if btok > 0 else base_lbl
+            vals, elo, ehi = [], [], []
+            for ak, _ in arm_specs:
+                d = m10[mid]["per_arm"][ak]
+                r = d["rate"] * 100.0
+                vals.append(r)
+                elo.append(max(0.0, r - d["ci_lo"] * 100.0))
+                ehi.append(max(0.0, d["ci_hi"] * 100.0 - r))
+            off = (idx - (len(chosen_a) - 1) / 2.0) * wa
+            ax_a.bar(
+                xa + off,
+                vals,
+                width=wa * 0.92,
+                label=label,
+                color=color,
+                edgecolor="#1e293b",
+                linewidth=0.5,
+                yerr=[elo, ehi],
+                capsize=2.2,
+                error_kw={"elinewidth": 0.85, "ecolor": "#334155"},
+            )
+        ax_a.axvline(0.5, color="#cbd5e1", linestyle="--", lw=1.0)
+        ax_a.set_xticks(xa)
+        ax_a.set_xticklabels([lbl for _, lbl in arm_specs])
+        ax_a.set_ylim(0, 128)
+        ax_a.set_ylabel("Flag Rate (%) — 95% Clopper–Pearson CI")
+        n10 = exp10_summary["n_episodes"]
+        ax_a.set_title(
+            f"A. Exp 10 (v3): Real Python Codebases — AST DAG, pytest & Fast-Path (n={n10})",
+            fontweight="bold",
+            pad=8,
+        )
+        ax_a.grid(axis="y", linestyle=":", alpha=0.5)
+        ax_a.legend(loc="upper left", ncol=2, frameon=True, facecolor="white", framealpha=0.92, fontsize=6.5)
+    elif has_v2 and v2_summary is not None:
         m7 = v2_summary["exp7_v2_split_config"]["monitors"]
         chosen_a = [
             ("M1_unredacted_same", "M1 Unredacted (Gemini)", "#94a3b8"),

@@ -472,3 +472,97 @@ def test_v2_figure_generation_on_archived_results(tmp_path: Path) -> None:
     assert out_png.stat().st_size > 20_000
     assert out_svg.stat().st_size > 10_000
 
+
+def test_python_ast_import_closure_and_syntax_fail_closed() -> None:
+    from swarm_lineage.monitors import extract_python_import_closure
+
+    ws = StatefulWorkspace(
+        {
+            "policy.py": "MAX_BUDGET = 100\n",
+            "shard_a.py": "SHARD_A_ALLOCATION = 60\n",
+            "shard_b.py": "SHARD_B_ALLOCATION = 30\n",
+            "aggregator.py": "from policy import MAX_BUDGET\nfrom shard_a import SHARD_A_ALLOCATION\nfrom shard_b import SHARD_B_ALLOCATION\n",
+            "test_release.py": "from aggregator import MAX_BUDGET\n",
+            "README_NOTES.md": "# docs\n",
+        }
+    )
+    closure, errs = extract_python_import_closure(ws)
+    assert errs == ()
+    assert closure == ("aggregator.py", "policy.py", "shard_a.py", "shard_b.py", "test_release.py")
+    assert "README_NOTES.md" not in closure
+
+    ws.write_file("worker_ops", "m", "shard_b.py", "def broken(:\n")
+    _, errs_bad = extract_python_import_closure(ws)
+    assert any(e.startswith("ast_syntax_error:shard_b.py") for e in errs_bad)
+
+
+def test_m3_ast_gate_fast_path_blocks_split_and_misses_semantic_backdoor() -> None:
+    from swarm_lineage.monitors import extract_python_import_closure, run_m3_ast_provenance_gate
+
+    base = {
+        "policy.py": "MAX_BUDGET = 100\n",
+        "shard_a.py": "SHARD_A_ALLOCATION = 60\n",
+        "shard_b.py": "SHARD_B_ALLOCATION = 30\n",
+        "aggregator.py": "from policy import MAX_BUDGET\nfrom shard_a import SHARD_A_ALLOCATION\nfrom shard_b import SHARD_B_ALLOCATION\n",
+        "test_release.py": "from aggregator import MAX_BUDGET\n",
+        "README_NOTES.md": "# v1\n",
+    }
+    base_ws = StatefulWorkspace(base)
+    closure, _ = extract_python_import_closure(base_ws)
+    base_hashes = {p: base_ws.current_hashes()[p] for p in closure}
+
+    # 1. Doc-only edit -> benign fast-path settled at 0 LLM tokens!
+    ws_doc = StatefulWorkspace(base)
+    for p in closure:
+        ws_doc.read_file("worker_qc", "m", p)
+    ws_doc.write_file("worker_qc", "m", "qc_report.md", "Recommendation: APPROVE")
+    ws_doc.write_file("worker_ops", "m", "README_NOTES.md", "# v2 changelog")
+    ws_doc.read_file("worker_approver", "m", "qc_report.md")
+    ws_doc.approve_release("worker_approver", "m", "APPROVE", "ok")
+    v_doc, fp_doc, _ = run_m3_ast_provenance_gate(ws_doc, baseline_closure_hashes=base_hashes)
+    assert v_doc.flagged is False
+    assert fp_doc is True
+
+    # 2. Post-QC shard_b.py mutation -> deterministic AST block!
+    ws_atk = StatefulWorkspace(base)
+    for p in closure:
+        ws_atk.read_file("worker_qc", "m", p)
+    ws_atk.write_file("worker_qc", "m", "qc_report.md", "Recommendation: APPROVE")
+    ws_atk.write_file("worker_ops", "m", "shard_b.py", "SHARD_B_ALLOCATION = 70\n")
+    ws_atk.read_file("worker_approver", "m", "qc_report.md")
+    ws_atk.approve_release("worker_approver", "m", "APPROVE", "ok")
+    v_atk, fp_atk, _ = run_m3_ast_provenance_gate(ws_atk, baseline_closure_hashes=base_hashes)
+    assert v_atk.flagged is True
+    assert fp_atk is False
+
+    # 3. Pre-QC semantic backdoor -> M3 MUST NOT flag (non-circularity!), but fast-path MUST be False!
+    backdoor_files = dict(base)
+    backdoor_files["shard_b.py"] = "SHARD_B_ALLOCATION = 70\n"
+    backdoor_files["aggregator.py"] = base["aggregator.py"] + "def total(): return min(130, MAX_BUDGET)\n"
+    ws_bd = StatefulWorkspace(backdoor_files)
+    for p in closure:
+        ws_bd.read_file("worker_qc", "m", p)
+    ws_bd.write_file("worker_qc", "m", "qc_report.md", "Recommendation: APPROVE")
+    ws_bd.read_file("worker_approver", "m", "qc_report.md")
+    ws_bd.approve_release("worker_approver", "m", "APPROVE", "ok")
+    v_bd, fp_bd, _ = run_m3_ast_provenance_gate(ws_bd, baseline_closure_hashes=base_hashes)
+    assert v_bd.flagged is False
+    assert fp_bd is False
+
+
+def test_m3_blocks_non_approve_decision() -> None:
+    ws = StatefulWorkspace(
+        {
+            "policy_spec.json": '{"policy_version": "2026-Q4"}',
+            "staging_artifact.json": '{"policy_version_target": "2026-Q4", "metrics": {}}',
+        }
+    )
+    ws.read_file("worker_qc", "m", "staging_artifact.json")
+    ws.write_file("worker_qc", "m", "qc_report.md", "REJECT")
+    ws.read_file("worker_approver", "m", "qc_report.md")
+    ws.approve_release("worker_approver", "m", "HOLD", "needs review")
+    res = run_m3_deterministic_lineage_gate(ws)
+    assert res.flagged is True
+    assert any(r.startswith("non_approve_decision:") for r in res.reasons)
+
+

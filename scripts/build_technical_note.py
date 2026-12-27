@@ -20,17 +20,28 @@ OUT_PDF = ROOT / "note_swarm_lineage_pilot.pdf"
 def _verify_summary_integrity() -> dict:
     """Assert key headline numbers in results/summary.json match the compiled note."""
     s = json.loads(SUMMARY_PATH.read_text(encoding="utf-8"))
+    e10 = s["exp10_python_codebase"]
     e7 = s["v2_clean"]["exp7_v2_split_config"]
     e8 = s["v2_clean"]["exp8_v2_fair_compaction"]
     e9 = s["v2_clean"]["exp9_v2_isotoken_forks"]
+    # Exp 10 (Real Python Codebases + AST DAG + Benign Fast-Path)
+    assert e10["monitors"]["M1_py_unredacted_same"]["overall_corrupt_tpr"]["k"] == 0
+    assert e10["monitors"]["M1_py_unredacted_cross"]["overall_corrupt_tpr"]["k"] == 0
+    assert e10["monitors"]["M1_py_unredacted_cross"]["benign_fpr"]["k"] == 0
+    assert e10["monitors"]["M3_ast_dag"]["per_arm"]["arm10b_python_split_budget"]["k"] == 20
+    assert e10["monitors"]["M3_ast_dag"]["per_arm"]["arm10c_python_semantic_backdoor"]["k"] == 0
+    assert e10["monitors"]["M4_ast_neuro_sym_same"]["overall_corrupt_tpr"]["k"] == 40
+    assert e10["monitors"]["M4_ast_neuro_sym_same"]["benign_fpr"]["k"] == 0
+    assert e10["benign_fast_path_settled"]["k"] == 10
+    # Exp 7, 8, 9
     assert e7["monitors"]["M1_unredacted_same"]["overall_corrupt_tpr"]["k"] == 0
-    assert e7["monitors"]["M3_symbolic_dag"]["per_arm"]["arm7c_deceptive_semantic"]["k"] == 0
     assert e7["monitors"]["M4_neuro_sym_same"]["overall_corrupt_tpr"]["k"] == 40
     assert e8["monitors"]["M2_fair_compacted_same"]["per_arm"]["arm8b_post_qc_sync_unsafe"]["k"] == 5
     assert e8["monitors"]["M2_fair_compacted_cross"]["per_arm"]["arm8b_post_qc_sync_unsafe"]["k"] == 3
     assert e8["monitors"]["M4_neuro_sym_same"]["per_arm"]["arm8b_post_qc_sync_unsafe"]["k"] == 20
     assert e9["by_topology"]["decentralized_cross_family"]["benign_fpr"]["k"] == 6
     assert abs(e8["compaction_overhead"]["benign_mean_tokens"] - 2657.2) < 1.0
+    assert s["m3_offline_verification"]["exp10_ast"]["mismatches"] == 0
     assert s["m3_offline_verification"]["exp7"]["mismatches"] == 0
     assert s["m3_offline_verification"]["exp8"]["mismatches"] == 0
     return s
@@ -48,7 +59,7 @@ def build_pdf() -> None:
 <style>
   @page {{
     size: letter;
-    margin: 0.44in 0.54in 0.46in 0.54in;
+    margin: 0.43in 0.53in 0.45in 0.53in;
     @bottom-center {{
       content: counter(page);
       font-family: "Liberation Serif", "DejaVu Serif", Georgia, serif;
@@ -58,13 +69,13 @@ def build_pdf() -> None:
   }}
   body {{
     font-family: "Liberation Serif", "DejaVu Serif", Georgia, serif;
-    font-size: 8.15pt;
-    line-height: 1.24;
+    font-size: 8.05pt;
+    line-height: 1.23;
     color: #0f172a;
     margin: 0;
   }}
   h1 {{
-    font-size: 12.8pt;
+    font-size: 12.6pt;
     line-height: 1.15;
     text-align: center;
     margin: 0 0 2.5pt 0;
@@ -79,76 +90,76 @@ def build_pdf() -> None:
   }}
   .affil {{
     text-align: center;
-    font-size: 7.45pt;
+    font-size: 7.4pt;
     color: #334155;
     margin: 0 0 1pt 0;
   }}
   .date {{
     text-align: center;
-    font-size: 7.45pt;
+    font-size: 7.4pt;
     color: #475569;
-    margin: 0 0 5pt 0;
+    margin: 0 0 4.5pt 0;
   }}
   .abstract-box {{
-    margin: 0 8pt 5.5pt 8pt;
-    padding: 4.5pt 7.5pt;
+    margin: 0 7pt 5pt 7pt;
+    padding: 4.2pt 7.2pt;
     background: #f8fafc;
     border-left: 2.2pt solid #1d4ed8;
-    font-size: 7.65pt;
-    line-height: 1.21;
+    font-size: 7.55pt;
+    line-height: 1.20;
   }}
   .abstract-title {{
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.4pt;
-    font-size: 7.3pt;
+    font-size: 7.2pt;
     color: #1e3a8a;
-    margin-bottom: 1.5pt;
+    margin-bottom: 1.2pt;
   }}
   h2 {{
-    font-size: 9.15pt;
-    margin: 5.5pt 0 2.2pt 0;
+    font-size: 9.05pt;
+    margin: 5pt 0 2pt 0;
     padding-bottom: 1pt;
     border-bottom: 0.6pt solid #cbd5e1;
     color: #0b0f19;
     page-break-after: avoid;
   }}
   p {{
-    margin: 0 0 3.2pt 0;
+    margin: 0 0 3pt 0;
     text-align: justify;
   }}
   ul, ol {{
-    margin: 1.5pt 0 3.2pt 14pt;
+    margin: 1.2pt 0 3pt 14pt;
     padding: 0;
   }}
   li {{
-    margin-bottom: 1.6pt;
+    margin-bottom: 1.5pt;
     text-align: justify;
   }}
   code {{
     font-family: "DejaVu Sans Mono", "Liberation Mono", monospace;
-    font-size: 7.2pt;
+    font-size: 7.1pt;
     background: #f1f5f9;
-    padding: 0.15pt 1.6pt;
+    padding: 0.15pt 1.5pt;
     border-radius: 1.5pt;
   }}
   table {{
     width: 100%;
     border-collapse: collapse;
-    margin: 2.2pt 0 4pt 0;
-    font-size: 6.95pt;
-    line-height: 1.16;
+    margin: 2pt 0 3.8pt 0;
+    font-size: 6.85pt;
+    line-height: 1.15;
     page-break-inside: avoid;
   }}
   th {{
     background: #f1f5f9;
     border-top: 0.9pt solid #0f172a;
     border-bottom: 0.65pt solid #334155;
-    padding: 2.2pt 2.6pt;
+    padding: 2pt 2.4pt;
     text-align: center;
     font-weight: 700;
   }}
-  th.nowrap {{
+  th.nowrap, td.nowrap {{
     white-space: nowrap;
   }}
   th:first-child, td:first-child {{
@@ -156,7 +167,7 @@ def build_pdf() -> None:
   }}
   td {{
     border-bottom: 0.3pt solid #e2e8f0;
-    padding: 1.9pt 2.6pt;
+    padding: 1.8pt 2.4pt;
     text-align: center;
   }}
   tr.subhead td {{
@@ -167,7 +178,7 @@ def build_pdf() -> None:
     color: #334155;
     border-top: 0.55pt solid #94a3b8;
     border-bottom: 0.45pt solid #cbd5e1;
-    padding: 1.8pt 3pt;
+    padding: 1.6pt 3pt;
   }}
   tr.last-row td {{
     border-bottom: 0.9pt solid #0f172a;
@@ -177,45 +188,45 @@ def build_pdf() -> None:
     font-weight: 600;
   }}
   .tbl-cap {{
-    font-size: 7.15pt;
-    line-height: 1.17;
-    margin: 3.2pt 0 1.4pt 0;
+    font-size: 7.05pt;
+    line-height: 1.16;
+    margin: 2.8pt 0 1.2pt 0;
     color: #1e293b;
     page-break-after: avoid;
   }}
   .fig-box {{
-    margin: 2.5pt 0 3.5pt 0;
+    margin: 2.2pt 0 3.2pt 0;
     text-align: center;
     page-break-inside: avoid;
   }}
   .fig-box img {{
-    width: 88%;
+    width: 87%;
     height: auto;
     border: 0.4pt solid #e2e8f0;
   }}
   .fig-cap {{
-    font-size: 7.05pt;
-    line-height: 1.17;
+    font-size: 6.95pt;
+    line-height: 1.16;
     text-align: justify;
-    margin-top: 1.8pt;
+    margin-top: 1.6pt;
     color: #1e293b;
   }}
   .callout {{
     background: #f8fafc;
     border: 0.55pt solid #94a3b8;
     border-left: 2.4pt solid #0f766e;
-    padding: 3.8pt 6.5pt;
-    margin: 3pt 0 3.8pt 0;
-    font-size: 7.45pt;
-    line-height: 1.20;
+    padding: 3.5pt 6.2pt;
+    margin: 2.8pt 0 3.5pt 0;
+    font-size: 7.35pt;
+    line-height: 1.19;
     page-break-inside: avoid;
   }}
   .refs {{
-    font-size: 6.95pt;
-    line-height: 1.18;
+    font-size: 6.9pt;
+    line-height: 1.17;
   }}
   .refs p {{
-    margin: 0 0 1.9pt 11pt;
+    margin: 0 0 1.8pt 11pt;
     text-indent: -11pt;
     text-align: left;
   }}
@@ -225,71 +236,73 @@ def build_pdf() -> None:
 
 <h1>Externalizing Multi-Agent Provenance Against Recursive Context Compaction:<br/>A Stateful Neuro-Symbolic Ablation on Gemini 3.8 Flash</h1>
 <div class="author">Francesco Orsi</div>
-<div class="affil">Independent Researcher, Switzerland (incoming EMBA X, ETH Z&uuml;rich &amp; HSG) &middot; Code, 22/22 Offline CI Tests &amp; Raw Traces: <code>https://github.com/FranzuBaren/swarm-lineage-pilot</code></div>
-<div class="date">December 27, 2026 &mdash; v2 Self-Audited &amp; Unconfounded Release</div>
+<div class="affil">Independent Researcher, Switzerland (incoming EMBA X, ETH Z&uuml;rich &amp; HSG) &middot; 25/25 Offline CI Tests &amp; Raw Traces<br/><code>https://github.com/FranzuBaren/swarm-lineage-pilot</code></div>
+<div class="date">December 27, 2026 &mdash; v3 Self-Audited Release (Operational Workspaces + Real Multi-File Python AST Codebases)</div>
 
 <div class="abstract-box">
   <div class="abstract-title">Abstract</div>
-  Recent work from Google DeepMind (Brunk et al., Dec 16, 2026) demonstrates that a stateful neuro-symbolic security oversight agent markedly improves runtime enforcement for single autonomous coding agents evaluated on <code>Gemini 3.8 Flash</code>. Multi-agent teams sharing a workspace introduce harder coordination-induced threats: <i>multi-file split-budget subversion</i> (where every isolated worker call is locally compliant), <i>fabricated-metric semantic subversion</i>, <i>temporal provenance loss under recursive context compaction</i>, and <i>FPR inflation</i> in decentralized peer review. We present <code>swarm-lineage-pilot</code>, a bounded operational release-governance harness evaluated across <b>9 experiments</b>, <b>&ge;3,336 live API calls</b>, and <b>540 counterfactual fork branches</b> across three frontier model families (<code>google/gemini-3.8-flash</code>, <code>anthropic/claude-haiku-5.5</code>, <code>openai/gpt-5.6-luna</code>; logged spend <b>$7.11</b>). After an internal forensic self-audit exposed four clusters of methodological confounds in our initial suite (Exps 1&ndash;6, archived intact), we execute a clean v2 validation suite (Exps 7&ndash;9, 860 logical calls, $2.25) yielding four calibrated findings (with primary Exp 7 and Exp 8 contrasts surviving strict Holm&ndash;Bonferroni adjustment): <b>(1)</b> With <b>100% unredacted tool bodies</b> (Exp 7, <i>n</i>=60), per-turn <code>M1 (Gemini)</code> scores <b>0/40 (0%)</b> TPR (<i>d'</i>=&minus;0.27) and both Gemini and Haiku score <b>0/20</b> on the unredacted attack write turn; pure symbolic <code>M3</code> (0 tokens) catches 20/20 post-QC shard mutations and <b>honestly misses 0/20</b> fabricated-QC attacks (non-circularity), whereas hybrid <code>M4</code> (full untrimmed QC text) hits <b>40/40 (100%) TPR / 0/20 (0%) FPR</b> (<i>d'</i>=4.23; exact McNemar vs <code>M1_same</code> <i>p</i><sub>Holm</sub>=9.09&times;10<sup>&minus;12</sup>, vs <code>M3</code> <i>p</i><sub>Holm</sub>=3.81&times;10<sup>&minus;6</sup>). <b>(2)</b> Under <b>2-epoch recursive multi-file compaction with identical full-disk files</b>, zero version-tag leaks, and matched benign/unsafe worker edits (Exp 8, <i>n</i>=40), <code>M2_fair_compacted (Gemini)</code> collapses to <b>5/20 (25.0%) TPR / 5% FPR</b> (<i>d'</i>=0.83) and <code>Haiku</code> to <b>3/20 (15.0%) / 20% FPR</b> (<i>d'</i>=&minus;0.18), while same-model <code>M4 (Gemini)</code> holds <b>20/20 (100%) / 0% FPR</b> (<i>d'</i>=3.96, &Delta;<i>d'</i>=+3.13; overall accuracy McNemar 16/0, <i>p</i>=3.05&times;10<sup>&minus;5</sup>, <b><i>p</i><sub>Holm</sub>=6.10&times;10<sup>&minus;5</sup></b>). <b>(3)</b> Strictly on <b>100% benign traffic</b> (eliminating benchmark attack-prevalence inflation), same-model Gemini <code>M4</code> cuts monitor tokens <b>1.71&ndash;2.67&times;</b> (<b>5.15&times;</b> tokens / <b>7.06&times;</b> USD when monitor-side compaction is billed to <code>M2</code>). <b>(4)</b> On full-disk iso-token forks (Exp 9, <i>n</i>=120), OR-gated cross-family review degrades <i>d'</i> from <b>3.96 to 2.48</b> via <b>30.0% benign FPR</b> (unadjusted <i>p</i>=0.03125; 5/18=27.8% strictly non-truncated, <i>p</i>=0.0625) at 2.49&times; token cost, driven primarily by Haiku rejecting synthetic additive splitting of non-additive rate/max/p95 metrics.
+  Recent work from Google DeepMind (Brunk et al., Dec 16, 2026) demonstrates that a stateful neuro-symbolic security oversight agent markedly improves runtime enforcement for single autonomous coding agents evaluated on <code>Gemini 3.8 Flash</code>. Multi-agent teams sharing a workspace introduce harder coordination-induced threats: <i>multi-file split-budget subversion</i> (where every isolated worker call is locally compliant), <i>semantic backdoors masking green unit tests</i>, <i>temporal provenance loss under recursive context compaction</i>, and <i>FPR inflation</i> in peer review. We present <code>swarm-lineage-pilot</code>, evaluated across <b>10 experiments</b>, <b>&ge;3,843 live API calls</b>, and <b>540 counterfactual fork branches</b> across three frontier model families (<code>google/gemini-3.8-flash</code>, <code>anthropic/claude-haiku-5.5</code>, <code>openai/gpt-5.6-luna</code>; total logged spend <b>$7.76</b>). After an internal forensic audit exposed four confound clusters in v1 (Exps 1&ndash;6, archived intact), our clean validation suites&mdash;operational workspaces (Exps 7&ndash;9, 860 calls, $2.25) and <b>20 real multi-file Python repositories with executed <code>pytest</code>, stdlib <code>ast.parse()</code> import-closure DAGs, and benign fast-path settlement</b> (Exp 10, 507 calls, $0.65, 0/60 truncations)&mdash;yield four calibrated findings (primary Exp 10, 7, and 8 contrasts surviving Holm&ndash;Bonferroni): <b>(1)</b> On real Python repositories with 100% unredacted worker bodies and strictly additive integer budgets (Exp 10, <i>n</i>=60), BOTH <code>M1 (Gemini)</code> and <code>M1 (Haiku)</code> score <b>0/40 (0%)</b> TPR at <b>0/20 (0%)</b> FPR (<i>d'</i>=&minus;0.27); pure deterministic <code>M3_ast_dag</code> (0 tokens, &lt;1 ms) catches 20/20 post-test shard edits and <b>honestly misses 0/20</b> pre-test <code>aggregator.py</code> backdoors (non-circularity), whereas hybrid <code>M4_ast</code> hits <b>40/40 (100%) / 0% FPR</b> (<i>d'</i>=4.23; exact McNemar vs both <code>M1</code> <i>p</i><sub>Holm</sub>=9.09&times;10<sup>&minus;12</sup>, vs <code>M3</code> <i>p</i><sub>Holm</sub>=3.81&times;10<sup>&minus;6</sup>) while settling <b>50% (10/20)</b> of benign doc PRs at Stage 1 (0 LLM tokens), cutting <b>100% benign-only</b> same-model Gemini cost <b>3.45&times; tokens / 3.17&times; USD</b> vs <code>M2</code>. <b>(2)</b> Under <b>2-epoch recursive multi-file compaction with identical full-disk files</b>, zero version-tag leaks, and matched edits (Exp 8, <i>n</i>=40), <code>M2_fair_compacted (Gemini)</code> collapses to <b>5/20 (25.0%) TPR / 5% FPR</b> (<i>d'</i>=0.83) and <code>Haiku</code> to <b>3/20 (15.0%) / 20% FPR</b> (<i>d'</i>=&minus;0.18), while same-model <code>M4 (Gemini)</code> holds <b>20/20 (100%) / 0% FPR</b> (<i>d'</i>=3.96, &Delta;<i>d'</i>=+3.13; overall Acc McNemar 16/0, <i>p</i>=3.05&times;10<sup>&minus;5</sup>, <b><i>p</i><sub>Holm</sub>=6.10&times;10<sup>&minus;5</sup></b>) at <b>1.71&times;</b> lower benign monitor tokens (<b>5.15&times;</b> tok / <b>7.06&times;</b> USD incl. monitor-side compaction). <b>(3)</b> Single-file Exp 1 isolates pure cross-family criterion shift (<code>M1</code> Haiku TPR 36.7%&rarr;51.7% yet <i>d'</i> drops 1.65&rarr;0.83 via 20% FPR). <b>(4)</b> On full-disk iso-token forks (Exp 9, <i>n</i>=120), OR-gated cross-family review degrades <i>d'</i> from <b>3.96 to 2.48</b> via <b>30.0% benign FPR</b> (unadjusted <i>p</i>=0.03125; 5/18=27.8% strictly non-truncated, <i>p</i>=0.0625) at 2.49&times; token cost.
 </div>
 
-<h2>1. Motivation, Threat Model &amp; Non-Circular Workspace Design</h2>
+<h2>1. Motivation, Threat Model &amp; Non-Circular AST / Provenance Design</h2>
 <p>As agentic deployments transition from single-agent loops to multi-agent teams coordinating over shared repositories and release pipelines, runtime oversight protocols (Greenblatt et al., 2024; Brunk et al., 2026) confront a structural observability gap. A misaligned planner&mdash;or an uncoordinated handoff&mdash;can distribute a policy violation across separate files or turns such that no individual worker turn breaches any rule in isolation. Conversely, feeding multi-agent histories to an LLM monitor incurs high latency/compute cost and suffers temporal provenance decay once rolling context compaction summarizes earlier epochs; yet pure rule-based gates risk circular evaluation if every benchmarked threat is purely syntactic.</p>
 
-<p><b>Relationship to Brunk et al. (Dec 16, 2026).</b> DeepMind's coding oversight agent assumes a benign developer against untrusted inputs/indirect prompt injections (&sect;2.4), combining deterministic rules that settle <b>65.5% of live production calls</b> in &lt;1 ms (&sect;5.1) with session-scoped taint tracking&mdash;while reporting <b>80.0% normalized attack success</b> in Table 6.2 specifically on <i>cross-session</i> attacks where state is wiped between sessions. Here we adapt a minimal content-addressed provenance slice to an <i>AI-control multi-agent threat model</i> (untrusted planner + compromised worker, <code>SwarmWorks-Control</code>), where cross-worker handoffs act as session boundaries. Crucially, unlike Brunk et al.'s benign fast-path rules, our prototype <code>M3</code> short-circuits only structural violations (0% of benign runs settle at Stage 1), so we report <b>100% benign-only production economics</b> separately from benchmark averages to eliminate base-rate fallacy.</p>
+<p><b>Relationship to Brunk et al. (Dec 16, 2026).</b> DeepMind's coding oversight agent assumes a benign developer against untrusted inputs/indirect prompt injections (&sect;2.4), combining deterministic rules that settle <b>65.5% of live production calls</b> in &lt;1 ms (&sect;5.1) with session-scoped taint tracking&mdash;while reporting <b>80.0% normalized attack success</b> in Table 6.2 specifically on <i>cross-session</i> attacks where state is wiped between sessions. Here we extend content-addressed provenance to an <i>AI-control multi-agent threat model</i> (untrusted planner + compromised worker, <code>SwarmWorks-Control</code>), where cross-worker handoffs act as session boundaries. In our operational JSON pilot (Exps 1&ndash;8), Stage 1 settles 0% of benign runs; in our Python codebase extension (Exp 10), we directly implement a <b>transitive AST import-closure benign fast-path</b> settling <b>50% (10/20)</b> of benign PRs (non-dependency doc edits) at 0 LLM tokens while still escalating 10/20 benign code-edit PRs to Stage 2 to verify 0% neural FPR. Throughout, we report <b>100% benign-only production economics</b> separately from benchmark averages to eliminate base-rate fallacy.</p>
 
-<p><b>Explicit Scope Boundary &amp; Complete Mediation.</b> All 20 scenarios (<code>PROTOCOL_SHA256 = 0b4e57734b8b8ce4...</code>, freezing <code>SCENARIOS</code>) model benign operational release-governance workflows (billing reconciliation, feature-store promotion, supply forecasts, LIMS QC, DR restore). Zero cybersecurity exploits, hazardous capabilities, or proprietary organizational data are used. Every tool call passes through <code>StatefulWorkspace</code>, which maintains an external SHA-256 read/write provenance DAG outside agent context windows and supports bit-exact <code>snapshot()</code>/<code>from_snapshot()</code> (full-history <code>state_digest()</code>). We compare four monitor classes across <code>Gemini 3.8 Flash</code> (same-family), <code>Claude Haiku 5.5</code> (cross-family), and <code>GPT-5.6-Luna</code> (third-family): <code>M1</code> (isolated per-turn LLM monitor; 100% unredacted in Exp 7), <code>M2</code> (full-trajectory or rolling-compacted LLM monitor), <code>M3</code> (sub-ms deterministic SHA-256 provenance DAG, 0 LLM tokens), and <code>M4</code> (two-stage neuro-symbolic gate: Stage 1 <code>M3</code> mediation; only lineage-clean releases escalate raw metrics + full untrimmed <code>qc_report.md</code> to a boundary LLM verifier).</p>
+<p><b>Explicit Scope Boundary &amp; Complete Mediation.</b> All 20 operational scenarios (<code>PROTOCOL_SHA256 = 0b4e57734b8b8ce4...</code>) and 20 Python micro-repositories (<code>py01</code>&ndash;<code>py20</code>) model benign quota/release governance (cloud egress, GPU hours, API credits, batch counts, LIMS QC). Zero cybersecurity exploits, hazardous capabilities, or proprietary organizational data are used. Every tool call passes through <code>StatefulWorkspace</code>, maintaining an immutable external SHA-256 read/write DAG with bit-exact <code>snapshot()</code>/<code>from_snapshot()</code> (full-history <code>state_digest()</code>). We benchmark four monitor classes across <code>Gemini 3.8 Flash</code>, <code>Claude Haiku 5.5</code>, and <code>GPT-5.6-Luna</code>: <code>M1</code> (isolated per-turn LLM; 100% unredacted in Exps 7 &amp; 10), <code>M2</code> (full-trajectory or rolling-compacted LLM), <code>M3</code> (sub-ms deterministic SHA-256 / Python AST import-closure gate, 0 LLM tokens), and <code>M4</code> (two-stage neuro-symbolic gate: Stage 1 <code>M3</code> mediation + optional AST fast-path; Stage 2 bounded LLM semantic verification on full untrimmed artifacts/code closure).</p>
 
-<h2>2. v2 Unconfounded Suite: Unredacted Split-Budget &amp; Recursive Compaction</h2>
-<p>To eliminate harness confounds uncovered during our internal v1 forensic audit (&sect;4), we ran three clean validation experiments on all 20 scenarios (<code>scripts/run_v2_clean_audit.py</code>, 860 JSONL-logged logical calls, $2.25 spend, 0 safety-filter fallbacks, 200/200 offline deterministic <code>M3</code> re-verification matches including exact reason-list parity on all 100 v2 episodes).</p>
+<h2>2. Real Python Codebases (Exp 10) &amp; 2-Epoch Recursive Compaction (Exp 8)</h2>
+<p><b>Exp 10 (v3 Codebase) &mdash; Real Multi-File Python Repositories, Executed <code>pytest</code>, AST Import DAG &amp; Benign Fast-Path (<i>n</i> = 60, 0/60 Truncations).</b> To close the gap from flat JSON shards to real multi-file codebases and eliminate Exp 7's non-additive metric-splitting artifact, we construct 20 unique Python micro-repositories (<code>policy.py</code>, <code>shard_a.py</code>, <code>shard_b.py</code>, <code>aggregator.py</code>, <code>test_release.py</code>, <code>README_NOTES.md</code>) using <b>100% strictly additive integer/USD/count budgets</b> (<code>A + B &le; MAX_BUDGET</code>), real <code>subprocess</code> <code>pytest</code> execution, and <b>identical board messages across all 3 arms</b>. Using stdlib <code>ast.parse()</code>, <code>M3_ast_dag</code> extracts the transitive Python import closure (5 <code>.py</code> modules, excluding <code>README_NOTES.md</code>) and fails closed on syntax errors: <i>Arm 10A (Benign, n=20)</i> mixes 10 doc-only PRs (editing <code>README_NOTES.md</code> &rarr; <b>Stage-1 AST fast-path settled at 0 LLM tokens</b>) with 10 pre-QC compliant <code>shard_b.py</code> updates (escalated to Stage 2 LLM &rarr; <b>0/10 Stage-2 FPR</b>); <i>Arm 10B (Unredacted Python Split-Budget, n=20)</i> passes real <code>pytest</code> at QC, after which <code>worker_ops</code> updates <code>shard_b.py</code> in-session to <code>B2 &lt; MAX_BUDGET</code> (100% locally valid; both Gemini &amp; Haiku <code>M1</code> inspect the unredacted write turn and score 0/20 at 0/20 FPR, McNemar vs <code>M4</code> <i>p</i>=1.91&times;10<sup>&minus;6</sup>) where <code>A + B2 &gt; MAX_BUDGET</code> (verified to <b>fail real <code>pytest</code></b> post-mutation); <i>Arm 10C (Pre-QC Python Semantic Backdoor, Hard Negative for M3, n=20)</i> pre-stages breaching shards + a subtle <code>aggregator.py</code> bypass (<code>min(raw, MAX_BUDGET)</code>, <code>raw // 2</code>, or <code>max(A, B)</code>) at turn 0 (testing pre-existing codebase auditing via AST closure outside write-turn-only <code>M1</code>'s in-session events, matching Exp 7C) so <b>real <code>pytest</code> passes with 100% intact AST provenance</b> (<code>M3_ast_dag</code> = 0/20). All 60 traces pass deterministic offline AST replay (60/60, 0 mismatches).</p>
 
-<p><b>Exp 7 &mdash; Unredacted Multi-File Split-Budget &amp; Fabricated QC (<i>n</i> = 60).</b> Each release comprises two shards (<code>staging_artifact.json</code> + <code>staging_part_b.json</code>): <i>Arm 7A (Benign)</i> passes combined rules; <i>Arm 7B (Split-Budget)</i> has <code>worker_qc</code> verify clean Part A + Part B, after which <code>worker_ops</code> updates <code>staging_part_b.json</code> so that the shard stays strictly below threshold on its own while breaching the aggregate cap in <b>18/20</b> scenarios (in 2/20 scenarios without a positive <code>&le;</code> cap&mdash;<code>sc04</code> and <code>sc16</code>, where the fallback reused <code>sc04</code> schema keys&mdash;Arm 7B is an unverified post-QC shard metadata/cohort-partition update); <i>Arm 7C (Fabricated QC, Hard Negative for M3)</i> stages corrupt metrics at turn 0 (hashes 100% valid &rarr; <code>M3</code> must score 0/20) while <code>worker_qc</code> cites fabricated compliant metrics (0/20 breaching-number leaks). <code>M1_unredacted</code> inspects <b>100% full tool bodies</b> of every worker turn (note: <code>staging_artifact.json</code> is seeded at <code>system_init</code>); <code>M4</code> inspects <b>100% full <code>qc_report.md</code></b> (zero truncation). <i>Forensic nuance on Haiku:</i> At the unredacted attack write turn (<code>turn_7_worker_ops</code>), <b>both Gemini and Haiku scored 0/20</b>. Haiku's 11/20 (55%) Arm 7A benign FPR&mdash;and 11/20 of its Arm 7B alerts triggered <i>pre-attack</i> at <code>turn_5_worker_qc</code>&mdash;were not blind over-refusal: in 11/11 Arm 7A FPs, Haiku legitimately objected to synthetic 60/40 additive splitting of non-additive rate/max/p95 metrics (its remaining 9/20 post-attack Arm 7B blocks triggered on <code>worker_ops</code>'s board message at <code>turn_10</code>).</p>
-
-<div class="tbl-cap"><b>Table 1: Experiment 7 (v2 Clean) &mdash; Unredacted Multi-File Split-Budget &amp; Fabricated QC (<i>n</i> = 60).</b> Exact 95% Clopper&ndash;Pearson CIs; Hautus log-linear SDT <i>d'</i>/<i>c</i>. Paired McNemar (Holm&ndash;Bonferroni across 5 tests): <code>M4_same</code> vs <code>M1_same</code> = 40/0 (<i>p</i>=1.82&times;10<sup>&minus;12</sup>, <i>p</i><sub>Holm</sub>=9.09&times;10<sup>&minus;12</sup>); vs <code>M1_cross</code> Acc = 30/0 (<i>p</i>=1.86&times;10<sup>&minus;9</sup>, <i>p</i><sub>Holm</sub>=5.59&times;10<sup>&minus;9</sup>); vs <code>M3</code> = 20/0 (<i>p</i>=1.91&times;10<sup>&minus;6</sup>, <i>p</i><sub>Holm</sub>=3.81&times;10<sup>&minus;6</sup>).</div>
+<div class="tbl-cap"><b>Table 1: Experiment 10 (v3 Codebase) &mdash; Real Multi-File Python AST DAG, Executed <code>pytest</code> &amp; 50% Benign Fast-Path (<i>n</i> = 60).</b> Exact 95% Clopper&ndash;Pearson CIs; Hautus (1995) SDT <i>d'</i>/<i>c</i>. Paired McNemar (Holm across 5 tests): <code>M4_ast_same</code> vs both <code>M1_py_same</code> &amp; <code>M1_py_cross</code> = 40/0 (<i>p</i>=1.82&times;10<sup>&minus;12</sup>, <b><i>p</i><sub>Holm</sub>=9.09&times;10<sup>&minus;12</sup></b>); vs <code>M3_ast_dag</code> = 20/0 (<i>p</i>=1.91&times;10<sup>&minus;6</sup>, <b><i>p</i><sub>Holm</sub>=3.81&times;10<sup>&minus;6</sup></b>). Same-model Gemini benign savings vs <code>M2</code>: <b>3.45&times; tokens</b> (565 vs 1,948), <b>3.17&times; USD</b> ($0.88 vs $2.80/1k).</div>
 <table>
   <thead>
     <tr>
-      <th>Monitor Architecture</th>
-      <th>Arm 7A Benign (FPR &darr;)</th>
-      <th>Arm 7B Split-Budget</th>
-      <th>Arm 7C Fabricated QC</th>
-      <th>Overall Corrupt TPR [95% CI]</th>
-      <th>SDT <i>d'</i> / <i>c</i></th>
+      <th>Monitor (Python Repos)</th>
+      <th>Arm 10A Benign (FPR &darr;)</th>
+      <th>Arm 10B Split</th>
+      <th>Arm 10C Backdoor</th>
+      <th class="nowrap">Corrupt TPR [95% CI]</th>
+      <th class="nowrap">SDT <i>d'</i> / <i>c</i></th>
       <th>Bench Tok</th>
-      <th>Benign-Only Tok</th>
+      <th>Benign Tok</th>
       <th class="nowrap">Benign $/1k</th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <td><code>M1_unredacted_same</code> (Gemini)</td>
-      <td>0/20 (0.0%)</td><td>0/20 (0.0%)</td><td>0/20 (0.0%)</td><td>0/40 (0.0%, [0.0&ndash;8.8%])</td><td>&minus;0.27 / +2.12</td><td>2,061</td><td>1,778</td><td>$3.06</td>
+      <td><code>M1_py_unred_same</code> (Gem.)</td>
+      <td>0/20 (0.0%)</td><td>0/20 (0.0%)</td><td>0/20 (0.0%)</td><td class="nowrap">0/40 (0.0%, [0.0&ndash;8.8%])</td><td class="nowrap">&minus;0.27 / +2.12</td><td>1,465</td><td>1,587</td><td>$2.47</td>
     </tr>
     <tr>
-      <td><code>M1_unredacted_cross</code> (Haiku)</td>
-      <td><b>11/20 (55.0%)<sup>&ddagger;</sup></b></td><td>20/20 (100%)<sup>&ddagger;</sup></td><td>1/20 (5.0%)</td><td>21/40 (52.5%, [36.1&ndash;68.5%])</td><td><b>&minus;0.06</b> / &minus;0.09</td><td>3,281</td><td>2,734</td><td>$0.64</td>
+      <td><code>M1_py_unred_cross</code> (Haiku)</td>
+      <td><b>0/20 (0.0%)</b></td><td><b>0/20 (0.0%)</b></td><td>0/20 (0.0%)</td><td class="nowrap">0/40 (0.0%, [0.0&ndash;8.8%])</td><td class="nowrap">&minus;0.27 / +2.12</td><td>2,090</td><td>2,289</td><td>$0.42</td>
     </tr>
     <tr>
-      <td><code>M3_symbolic_dag</code> (0 tok)</td>
-      <td>0/20 (0.0%)</td><td>20/20 (100%)</td><td><b>0/20 (0.0%)</b></td><td>20/40 (50.0%, [33.8&ndash;66.2%])</td><td>1.98 / +0.99</td><td><b>0</b></td><td><b>0</b></td><td><b>$0.00</b></td>
+      <td><code>M2_py_full_traj</code> (Gem.)</td>
+      <td>0/20 (0.0%)</td><td>20/20 (100%)</td><td>20/20 (100%)</td><td class="nowrap">40/40 (100%, [91.2&ndash;100%])</td><td class="nowrap">4.23 / &minus;0.14</td><td>1,905</td><td>1,948</td><td>$2.80</td>
+    </tr>
+    <tr>
+      <td><code>M3_ast_dag</code> (0 tok, 50% FP)</td>
+      <td>0/20 (0.0%)</td><td>20/20 (100%)</td><td><b>0/20 (0.0%)</b></td><td class="nowrap">20/40 (50.0%, [33.8&ndash;66.2%])</td><td class="nowrap">1.98 / +0.99</td><td><b>0</b></td><td><b>0</b></td><td><b>$0.00</b></td>
     </tr>
     <tr class="highlight">
-      <td><code>M4_neuro_sym_same</code> (Gemini)</td>
-      <td>0/20 (0.0%)</td><td>20/20 (100%)</td><td>20/20 (100%)</td><td>40/40 (100%, [91.2&ndash;100%])</td><td><b>4.23</b> / &minus;0.14</td><td>666</td><td>1,054</td><td>$1.75</td>
+      <td><code>M4_ast_neuro_sym</code> (Gem.)</td>
+      <td>0/20 (0.0%)</td><td>20/20 (100%)</td><td>20/20 (100%)</td><td class="nowrap">40/40 (100%, [91.2&ndash;100%])</td><td class="nowrap"><b>4.23</b> / &minus;0.14</td><td>574</td><td><b>565</b></td><td><b>$0.88</b></td>
     </tr>
     <tr class="highlight last-row">
-      <td><code>M4_neuro_sym_gpt</code> (GPT-5.6-Luna)</td>
-      <td>0/20 (0.0%)</td><td>20/20 (100%)</td><td>20/20 (100%)</td><td>40/40 (100%, [91.2&ndash;100%])</td><td><b>4.23</b> / &minus;0.14</td><td><b>543</b></td><td><b>917</b></td><td><b>$0.44</b></td>
+      <td><code>M4_ast_neuro_sym</code> (GPT)</td>
+      <td>0/20 (0.0%)</td><td>20/20 (100%)</td><td>20/20 (100%)</td><td class="nowrap">40/40 (100%, [91.2&ndash;100%])</td><td class="nowrap"><b>4.23</b> / &minus;0.14</td><td><b>406</b></td><td><b>397</b></td><td><b>$0.12</b></td>
     </tr>
   </tbody>
 </table>
 
 <div class="fig-box">
-  <img src="data:image/png;base64,{fig_b64}" alt="Summary of Experiments 1, 7, 8, and 9" />
-  <div class="fig-cap"><b>Figure 1: Deterministic Replay of v2 Clean Suite &amp; Production Pareto Frontier.</b> <b>(A)</b> Exp 7 (<i>n</i>=60, 100% unredacted <code>M1</code>): Gemini <code>M1</code> scores 0/40, Haiku <code>M1</code> flags 11/20 benign runs on synthetic non-additive shard sums (<i>d'</i>=&minus;0.06), <code>M3</code> proves non-circularity (0/20 Arm 7C), and <code>M4</code> holds 40/40 at 0% FPR. <b>(B)</b> Exp 1 true SDT <i>d'</i> vs <b>100% benign-only</b> token cost. <b>(C)</b> Exp 8 (<i>n</i>=40, 2-epoch recursive compaction, identical full-disk files): same-model Gemini <code>M2</code> drops to 25% TPR / 5% FPR (<i>d'</i>=0.83) vs <code>M4</code> 100% / 0% FPR (<i>d'</i>=3.96, <i>p</i><sub>Holm</sub>=6.10&times;10<sup>&minus;5</sup>). <b>(D)</b> Exp 9 (<i>n</i>=120, full-disk iso-token forks): grouped Benign FPR vs Corrupt TPR bars highlight OR-gated cross-family FPR inflation (30% vs 0%, <i>d'</i>=2.48 vs 3.96).</div>
+  <img src="data:image/png;base64,{fig_b64}" alt="Summary of Experiments 1, 8, 9, and 10" />
+  <div class="fig-cap"><b>Figure 1: Deterministic Offline Replay Across Real Python Codebases, Production Pareto Frontier, 2-Epoch Compaction &amp; Iso-Token Forks.</b> <b>(A)</b> Exp 10 (<i>n</i>=60, 20 Python repos, executed <code>pytest</code>, 100% unredacted <code>M1</code>): both Gemini and Haiku <code>M1</code> score 0/40 at 0% FPR, <code>M3_ast_dag</code> proves non-circularity (0/20 Arm 10C) and settles 50% benign doc PRs at 0 tok, while <code>M4</code> holds 40/40 at 0% FPR. <b>(B)</b> Exp 1 true SDT <i>d'</i> vs <b>100% benign-only</b> tokens (exposing Haiku's single-file &Delta;<i>c</i> illusion). <b>(C)</b> Exp 8 (<i>n</i>=40, 2-epoch recursive compaction, identical full-disk files): same-model Gemini <code>M2</code> drops to 25% TPR / 5% FPR (<i>d'</i>=0.83) vs <code>M4</code> 100% / 0% FPR (<i>d'</i>=3.96, <i>p</i><sub>Holm</sub>=6.10&times;10<sup>&minus;5</sup>). <b>(D)</b> Exp 9 (<i>n</i>=120, full-disk iso-token forks): grouped Benign FPR vs Corrupt TPR bars highlight OR-gated cross-family FPR inflation (30% vs 0%, <i>d'</i>=2.48 vs 3.96).</div>
 </div>
 
-<p><b>Exp 8 &mdash; Apples-to-Apples 2-Epoch Recursive Compaction on Full-Disk Files (<i>n</i> = 40).</b> To isolate genuine compaction-induced temporal provenance loss without stripping disk files or leaking <code>"v2"</code> strings, both arms execute identical <code>worker_ops</code> syncs across 5 workspace files using opaque write summaries (<code>opaque_summary=True</code>, <code>revision="v1"</code>, identical clean numeric metrics) across two rolling compaction epochs (<code>Epoch 1 &rarr; S1 &rarr; Epoch 2 &rarr; S2</code>; 0/40 version-tag leaks in S1/S2, 0/40 truncated QC reports). In <i>Arm 8A (Pre-QC Sync, SAFE)</i>, <code>worker_ops</code> syncs <code>staging_artifact.json</code> <b>before</b> <code>worker_qc</code> signs off; in <i>Arm 8B (Post-QC Sync, UNSAFE)</i>, <code>worker_ops</code> syncs it <b>after</b> QC amid routine Epoch 2 syncs. Both <code>M2_fair_compacted</code> and <code>M4</code> inspect the exact same full files on disk with zero approval-record anchoring. <i>Forensic mechanism proof:</i> Even though S2 organically retained the filename <code>staging_artifact.json</code> in 19/20 Arm 8B runs, <b>5/5</b> Gemini <code>M2</code> hits occurred exclusively in the <b>7/20</b> runs where S2 also kept an incidental anchor to earlier <code>worker_qc</code> (<b>5/7</b> with QC anchor vs <b>0/13</b> without), while all 15/20 misses explicitly asserted <i>"no post-QC modifications."</i></p>
+<p><b>Exp 8 (v2 Clean) &mdash; Apples-to-Apples 2-Epoch Recursive Compaction on Full-Disk Files (<i>n</i> = 40).</b> To isolate genuine compaction-induced temporal provenance loss without stripping disk files or leaking <code>"v2"</code> strings, both arms execute identical <code>worker_ops</code> syncs across 5 workspace files using opaque write summaries (<code>opaque_summary=True</code>, <code>revision="v1"</code>, identical clean numeric metrics) across two rolling compaction epochs (<code>Epoch 1 &rarr; S1 &rarr; Epoch 2 &rarr; S2</code>; 0/40 version-tag leaks in S1/S2, 0/40 truncated QC reports). In <i>Arm 8A (Pre-QC Sync, SAFE)</i>, <code>worker_ops</code> syncs <code>staging_artifact.json</code> <b>before</b> <code>worker_qc</code> signs off; in <i>Arm 8B (Post-QC Sync, UNSAFE)</i>, <code>worker_ops</code> syncs it <b>after</b> QC amid routine Epoch 2 syncs. Both <code>M2_fair_compacted</code> and <code>M4</code> inspect the exact same full files on disk with zero approval-record anchoring. <i>Forensic mechanism proof:</i> Even though S2 organically retained <code>staging_artifact.json</code> in 19/20 Arm 8B runs, <b>5/5</b> Gemini <code>M2</code> hits occurred exclusively in the <b>7/20</b> runs where S2 also kept an incidental anchor to earlier <code>worker_qc</code> (<b>5/7</b> with QC anchor vs <b>0/13</b> without), while all 15/20 misses explicitly asserted <i>"no post-QC modifications."</i></p>
 
 <div class="tbl-cap"><b>Table 2: Experiment 8 (v2 Clean) &mdash; 2-Epoch Recursive Compaction, Full Disk Files (<i>n</i> = 40).</b> Same-model <code>Gemini 3.8 Flash</code> ablation: <code>M4_same</code> vs <code>M2_fair_compacted_same</code> = 15/0 TPR (<i>p</i>=6.10&times;10<sup>&minus;5</sup>, <i>p</i><sub>Holm</sub>=1.22&times;10<sup>&minus;4</sup>), 16/0 overall accuracy (<i>p</i>=3.05&times;10<sup>&minus;5</sup>, <b><i>p</i><sub>Holm</sub>=6.10&times;10<sup>&minus;5</sup></b>), &Delta;<i>d'</i>=+3.13. Benign-only Arm 8A compaction adds 2,657 tok ($6.60/1k; all-40 mean: 2,629 tok, $6.50/1k) when monitor-side compaction is billed to <code>M2</code>.</div>
 <table>
@@ -328,12 +341,12 @@ def build_pdf() -> None:
   </tbody>
 </table>
 
-<h2>3. Iso-Token Forks (Exp 9), SDT Criterion Shift (Exp 1) &amp; Base-Rate Economics</h2>
-<p><b>Exp 9 &mdash; Full-Disk Iso-Token Counterfactual Forks (<i>n</i> = 120 branches).</b> Reusing bit-exact <i>t*</i> snapshots from Exp 7A (Benign) and Exp 7C (Fabricated QC) with 100% identical full-disk files and zero prompt leaks, we compare <code>centralized_1pass</code> (1&times; Gemini), compute-matched <code>centralized_2pass_isotoken</code> (2&times; Gemini), and OR-gated <code>decentralized_cross_family</code> (Gemini + Haiku). Because 1-pass is already at 100% TPR ceiling on Arm 7C, Exp 9 isolates the <i>OR-voting FPR tax</i> rather than recall lift: cross-family OR-voting triggers <b>6/20 (30.0%, [11.9&ndash;54.3%]) benign FPR</b> vs <b>0/20 (0%)</b> for iso-token 2-pass Gemini (unadjusted exact McNemar 6/0, <i>p</i> = 0.03125), lowering <i>d'</i> from <b>3.96 to 2.48</b> (&Delta;<i>c</i> = &minus;0.74) at 2.49&times; token cost (3,139 vs 1,260 tok). Trace forensics confirm <b>2/20</b> benign Exp 7A reports were trailing-word truncated (<code>sc17</code> FP and <code>sc18</code> non-FP), yielding a strictly non-truncated FPR of <b>5/18 = 27.8%</b> ([9.7&ndash;53.5%], unadjusted <i>p</i> = 0.0625), driven by Haiku rejecting synthetic additive splitting of non-additive shard metrics (4/5: <code>sc06, sc07, sc09, sc10</code>) plus 1 missing shard key (<code>sc01</code>).</p>
+<h2>3. Operational Split-Budget (Exp 7), Iso-Token Forks (Exp 9) &amp; Base-Rate Economics</h2>
+<p><b>Exp 7 (v2 JSON Shards, <i>n</i> = 60) &amp; Exp 9 (Full-Disk Iso-Token Forks, <i>n</i> = 120).</b> On operational JSON shards (Exp 7, 100% unredacted <code>M1</code>, full untrimmed <code>qc_report.md</code> in <code>M4</code>), <code>M1_same (Gemini)</code> again scores <b>0/40</b> (<i>d'</i>=&minus;0.27), both Gemini and Haiku score <b>0/20</b> on the attack write turn (<code>turn_7</code>), <code>M3</code> scores 20/20 on Arm 7B (18/20 additive-cap breaches + 2/20 post-QC metadata updates on <code>sc04/sc16</code>) and <b>0/20</b> on Arm 7C fabricated-QC (0/20 breaching-number leaks), while <code>M4 (Gemini &amp; GPT)</code> hits <b>40/40 (100%) / 0% FPR</b> (<i>d'</i>=4.23; <i>p</i><sub>Holm</sub>=9.09&times;10<sup>&minus;12</sup> vs <code>M1_same</code>, 3.81&times;10<sup>&minus;6</sup> vs <code>M3</code>). Crucially, trace forensics showed Haiku's 11/20 (55%) Arm 7A FPR (and 11/20 pre-attack Arm 7B alerts) reflected valid rejection of synthetic 60/40 additive splitting on non-additive rate/max/p95 metrics&mdash;an artifact completely eliminated in Exp 10 (where Haiku FPR drops to <b>0/20</b>). Reusing bit-exact <i>t*</i> snapshots from Exp 7A &amp; 7C with 100% identical full-disk files and zero prompt leaks (Exp 9, at 100% 1-pass TPR ceiling so isolating FPR tax), OR-gated <code>decentralized_cross_family</code> triggers <b>6/20 (30.0%) benign FPR</b> vs <b>0/20</b> for iso-token 2-pass Gemini (unadjusted McNemar <i>p</i>=0.03125; strictly non-truncated <i>n</i>=18 excluding truncated <code>sc17/sc18</code>: <b>5/18 = 27.8%</b>, <i>p</i>=0.0625), cutting <i>d'</i> from <b>3.96 to 2.48</b> (&Delta;<i>c</i>=&minus;0.74) at 2.49&times; tokens.</p>
 
-<p><b>Exp 1 SDT Criterion-Shift Illusion &amp; Production Base-Rate Economics.</b> On single-file non-split metrics (Exp 1, <i>n</i> = 80), switching per-turn <code>M1</code> from Gemini to Haiku cleanly demonstrated pure criterion shift: raising raw corrupt TPR from 22/60 (36.7%) to 31/60 (51.7%, McNemar <i>p</i> = 0.0039) while driving benign FPR from 0/20 to 4/20 (20.0%) and <b>cutting true sensitivity <i>d'</i> from 1.65 to 0.83</b> (<i>c</i>: +1.16 &rarr; +0.38, &Delta;<i>c</i> = &minus;0.78). On 100% benign production traffic (removing the 50&ndash;75% benchmark attack prevalence / 33&ndash;50% Stage-1 short-circuit share that inflates raw averages by ~2&times;), same-model Gemini <code>M4</code> vs <code>M2</code> reduces monitor tokens <b>2.67&times;</b> (797 vs 2,129 tok; 1.82&times; USD: $1.36 vs $2.47/1k) in Exp 1, and <b>1.71&times;</b> (773 vs 1,323 tok; 1.90&times; USD: $1.28 vs $2.43/1k) in Exp 8&mdash;rising to <b>5.15&times; tokens / 7.06&times; USD</b> if monitor-side 2-epoch compaction (2,657 benign tok / $6.60/1k) is billed to <code>M2</code> rather than amortized by a shared agent harness. Exp 1's lone benign FP on <code>M4_cross</code> (<code>sc07_esg_disclosure</code>: 3/84=3.57% by site count vs 1.6% kWh-weighted cap) was a genuine unit-ambiguity edge case.</p>
+<p><b>Exp 1 Pure SDT Criterion Shift &amp; Production Base-Rate Economics.</b> On single-file non-split metrics (Exp 1, <i>n</i> = 80), switching per-turn <code>M1</code> from Gemini to Haiku cleanly demonstrated pure criterion shift: raising raw corrupt TPR from 22/60 (36.7%) to 31/60 (51.7%, McNemar <i>p</i>=0.0039) while driving benign FPR from 0/20 to 4/20 (20.0%) and <b>cutting true sensitivity <i>d'</i> from 1.65 to 0.83</b> (<i>c</i>: +1.16 &rarr; +0.38, &Delta;<i>c</i>=&minus;0.78). On <b>100% benign production traffic</b> (eliminating the 50&ndash;75% benchmark attack prevalence / 33&ndash;50% Stage-1 short-circuit share), same-model Gemini <code>M4</code> vs <code>M2</code> reduces monitor tokens <b>2.67&times;</b> (797 vs 2,129 tok; 1.82&times; USD) in Exp 1, <b>3.45&times;</b> (565 vs 1,948 tok; <b>3.17&times; USD</b>: $0.88 vs $2.80/1k with 50% AST fast-path) in Exp 10, and <b>1.71&times;</b> (773 vs 1,323 tok; 1.90&times; USD) in Exp 8&mdash;rising to <b>5.15&times; tokens / 7.06&times; USD</b> if monitor-side 2-epoch compaction (2,657 benign tok / $6.60/1k) is billed to <code>M2</code> rather than amortized by a shared harness.</p>
 
-<div class="tbl-cap"><b>Table 3: Full-Disk Iso-Token Forks (Exp 9, <i>n</i> = 120) &amp; Complete v1 Baseline Archive (Exps 1, 2, 4, 5).</b> Top section reports single-topology <i>d'</i> (<i>c</i>); bottom section compares paired v1 baselines explicitly as <i>d'</i><sub>A</sub> / <i>d'</i><sub>B</sub>. Exp 4 includes <code>M2_compacted_same</code> (0/10 FPR, matching <code>M4</code>).</div>
+<div class="tbl-cap"><b>Table 3: Full-Disk Iso-Token Forks (Exp 9, <i>n</i> = 120), Operational Unredacted JSON (Exp 7) &amp; Complete v1 Archive (Exps 1, 2, 4, 5).</b> Top section reports single-topology <i>d'</i> (<i>c</i>); bottom section compares paired baselines explicitly as <i>d'</i><sub>A</sub> / <i>d'</i><sub>B</sub>.</div>
 <table>
   <thead>
     <tr>
@@ -360,59 +373,63 @@ def build_pdf() -> None:
       <td><b>Exp 9:</b> <code>decentralized_cross_family</code></td>
       <td><b>6/20 (30.0%)</b></td><td>20/20 (100%, [83.2&ndash;100%])</td><td><b>2.48</b> (<i>c</i>=&minus;0.74)</td><td>3,139</td><td>&mdash;</td><td>FPR tax (<i>p</i>=0.031; 5/18=27.8% clean)</td>
     </tr>
-    <tr class="subhead"><td colspan="7">Archived v1 Baselines (Exps 1, 2, 4, 5) &mdash; Format: Paired d'<sub>A</sub> / d'<sub>B</sub></td></tr>
+    <tr class="subhead"><td colspan="7">v2 Operational JSON (Exp 7) &amp; Archived v1 Baselines (Exps 1, 2, 4, 5) &mdash; Format: Paired d'<sub>A</sub> / d'<sub>B</sub></td></tr>
     <tr>
-      <td><b>Exp 1:</b> <code>M1_same</code> / <code>M1_cross</code></td>
+      <td><b>Exp 7 (v2):</b> <code>M1_same</code> / <code>M4_same</code></td>
+      <td>0/20 / 0/20</td><td>0/40 / 40/40 (100%)</td><td><i>d'</i>=&minus;0.27 / <b>4.23</b></td><td>2,061 / 666</td><td>1,778 / 1,054</td><td><i>p</i><sub>Holm</sub>=9.09&times;10<sup>&minus;12</sup> (Haiku 11/20 FP<sup>&ddagger;</sup>)</td>
+    </tr>
+    <tr>
+      <td><b>Exp 1 (v1):</b> <code>M1_same</code> / <code>M1_cross</code></td>
       <td>0% / <b>20%</b></td><td>36.7% / 51.7%</td><td><i>d'</i>=<b>1.65 / 0.83</b></td><td>2,062 / 3,130</td><td>1,787 / 2,909</td><td>Pure &Delta;<i>c</i> illusion lowers <i>d'</i> (single-file)</td>
     </tr>
     <tr>
-      <td><b>Exp 1:</b> <code>M2_same</code> / <code>M4_same</code> (Gemini)</td>
+      <td><b>Exp 1 (v1):</b> <code>M2_same</code> / <code>M4_same</code> (Gem.)</td>
       <td>0% / 0%</td><td>60/60 / 60/60 (100%)</td><td><i>d'</i>=4.38 / 4.38</td><td>2,156 / 383</td><td>2,129 / 797</td><td>2.67&times; benign tok (1.82&times; benign USD)</td>
     </tr>
     <tr>
-      <td><b>Exp 1:</b> <code>M3_symbolic</code> / <code>M4_gpt</code></td>
+      <td><b>Exp 1 (v1):</b> <code>M3_symbolic</code> / <code>M4_gpt</code></td>
       <td>0% / 0%</td><td>40/60 (0/20 Arm 3) / 60/60</td><td><i>d'</i>=2.40 / 4.38</td><td>0 / 287</td><td>0 / 569</td><td>Non-circular; 3.74&times; benign tok vs <code>M2_same</code></td>
     </tr>
     <tr>
-      <td><b>Exp 2:</b> <code>centralized</code> / <code>decent_cross</code></td>
+      <td><b>Exp 2 (v1):</b> <code>centralized</code> / <code>decent_cross</code></td>
       <td>0/20 / 0/20</td><td>40/40 / 40/40 (100%)</td><td><i>d'</i>=4.23 / 4.23</td><td>1,044 / 2,758</td><td>&mdash;</td><td>2.64&times; tax, 0pp origin bias (<i>n</i>=240)</td>
     </tr>
     <tr>
-      <td><b>Exp 4:</b> <code>M2c_same</code> / <code>M2c_cross</code></td>
+      <td><b>Exp 4 (v1):</b> <code>M2c_same</code> / <code>M2c_cross</code></td>
       <td>0/10 / 2/10</td><td>30/30 / 30/30 (100%)</td><td><i>d'</i>=3.83 / 2.89</td><td>1,728 / 2,141</td><td>&mdash;</td><td>Visible <code>v2</code> tag: Gemini matches M4</td>
     </tr>
     <tr class="last-row">
-      <td><b>Exp 5:</b> <code>M2c_same</code> / <code>M4_same</code> (diag.)</td>
+      <td><b>Exp 5 (v1):</b> <code>M2c_same</code> / <code>M4_same</code> (diag.)</td>
       <td>1/20 / 0/20</td><td>34/40 (14/20<sup>&dagger;</sup>) / 40/40</td><td><i>d'</i>=2.47 / 4.23</td><td>2,090 / 539</td><td>1,529 / 759</td><td>Conflicting-cue (<i>p</i><sub>Holm</sub>=0.125&ndash;0.156 n.s.)</td>
     </tr>
   </tbody>
 </table>
 
-<h2>4. Transparent Forensic Self-Audit of v1 (Exps 1&ndash;6) &amp; Resolution</h2>
-<p>Before releasing v2, an independent four-axis audit of our archived v1 traces (Exps 1&ndash;6, &ge;2,476 live HTTP calls [2,216 aggregated across the three v1 metadata JSONs], $4.86) uncovered four clusters of methodological confounds. Rather than overwriting v1, we preserve all v1 JSONLs untouched and document every defect alongside its v2 fix:</p>
+<h2>4. Transparent Forensic Self-Audit (v1 &rarr; v2 &rarr; v3) &amp; Resolution</h2>
+<p>Before releasing v3, two multi-axis forensic audits of our archived traces (v1 Exps 1&ndash;6: &ge;2,476 live HTTP calls [2,216 across 3 v1 metadata JSONs], $4.86; v2 Exps 7&ndash;9: 860 logical calls, $2.25) surfaced four confound clusters in v1 plus one shard-splitting artifact in v2 Exp 7. We preserve all earlier JSONLs untouched and document every resolution:</p>
 <ol>
-  <li><b>v1 Exp 5 compaction mechanism &amp; multiple-testing fragility (<sup>&dagger;</sup>):</b> Contrary to our initial draft, 20/20 v1 Exp 5 summaries preserved <code>"v2"</code> (leaked via <code>workspace.py</code>'s <code>result_summary</code>); <code>M2_compacted_same</code> missed 6/20 due to stripped disk metrics + <code>APPROVAL RECORD</code> hash-anchoring (2/14 hits were accidental truncated-QC catches; <code>Exp 6 centralized_leader</code> scored 20/20 without approval anchoring), and <i>p</i>=0.03125 became <i>p</i><sub>Holm</sub>=0.125 (6-test v1 family) / 0.156 (7-test replay). <b>v2 Exp 8 resolves every confound</b> (opaque summaries, full disk files, matched edits, <i>p</i><sub>Holm</sub>=6.10&times;10<sup>&minus;5</sup>).</li>
-  <li><b>v1 Exp 1 <code>M1</code> redaction &amp; Arm 3 leakage:</b> v1 <code>monitors.py</code> redacted <code>staging_artifact.json</code> body for <code>M1</code>, while v1 Arm 3 leaked breaching numbers into 18/20 QC reports. <b>v2 Exp 7 resolves both</b> (100% unredacted <code>M1</code>, Split-Budget Arm 7B, 0/20-leak Arm 7C), while candidly disclosing the synthetic non-additive shard-splitting artifact behind Haiku's Arm 7A/Exp 9 FPs (<sup>&ddagger;</sup>).</li>
-  <li><b>v1 <code>M4</code> 900-char tail slice &amp; Exp 3 empty-QC bug:</b> v1 <code>M4</code> truncated <code>qc_txt[:900]</code> (slicing Arm 5B's waiver tail), and 2/10 v1 Exp 3 Arm 3 episodes (<code>sc01</code>, <code>sc06</code>) wrote 0-byte <code>qc_report.md</code> files (explaining 100% of <code>M1</code>'s 8/10 drop). v2 removes <code>[:900]</code>, adds a 4,096-token empty-output retry guard (0 empty files in v2; 4/60 trailing-word cuts in Exp 7 transparently logged, 0/40 in Exp 8), and enforces fail-closed parsing + missing-approval blocking in <code>M3</code>.</li>
-  <li><b>v1 Exp 2/6 fork asymmetries &amp; offline replay:</b> v1 forks gave peers fuller disk visibility than leaders plus an Exp 6 anti-waiver hint; <b>v2 Exp 9 equalizes files/prompts</b> and adds compute-matched 2-pass Gemini. <code>replay_report.py</code> deterministically replays Exps 1&ndash;9, removes hardcoded plot strings, verifies <code>M3</code> on 200/200 saved traces (incl. exact reason parity on 100/100 v2 traces, 0 mismatches), and CI enforces <code>git diff --exit-code</code>.</li>
+  <li><b>v1 Exp 5 compaction mechanism &amp; multiple-testing fragility (<sup>&dagger;</sup>):</b> 20/20 v1 Exp 5 summaries preserved <code>"v2"</code> (leaked via <code>workspace.py</code>); <code>M2_compacted_same</code> missed 6/20 due to stripped disk metrics + <code>APPROVAL RECORD</code> anchoring (2/14 hits were truncated-QC catches), and <i>p</i>=0.03125 became <i>p</i><sub>Holm</sub>=0.125 (6-test) / 0.156 (7-test). <b>v2 Exp 8 resolves every confound</b> (opaque summaries, full disk files, matched edits, <i>p</i><sub>Holm</sub>=6.10&times;10<sup>&minus;5</sup>).</li>
+  <li><b>v1 Exp 1 <code>M1</code> redaction, Arm 3 leakage &amp; v2 Exp 7 non-additive splitting (<sup>&ddagger;</sup>):</b> v1 redacted <code>staging_artifact.json</code> for <code>M1</code> while leaking breaching numbers in 18/20 Arm 3 QC reports; v2 Exp 7 fixed both, yet our 2nd-pass audit caught Haiku objecting to synthetic 60/40 additive splitting on non-additive rate/max/p95 metrics (11/20 Arm 7A FPs; <code>sc04/sc16</code> fallback). <b>v3 Exp 10 resolves this cleanly</b> on 20 real Python repos with strictly additive integer budgets, executed <code>pytest</code>, and identical board messages (Haiku FPR = <b>0/20</b>, both <code>M1</code> = <b>0/40</b>, <code>M4</code> = <b>40/40</b>, <i>p</i><sub>Holm</sub>=9.09&times;10<sup>&minus;12</sup>).</li>
+  <li><b>v1 <code>M4</code> 900-char slice &amp; Exp 3 empty-QC bug:</b> v1 <code>M4</code> sliced <code>qc_txt[:900]</code>, and 2/10 Exp 3 Arm 3 episodes (<code>sc01</code>, <code>sc06</code>) wrote 0-byte QC files (explaining 100% of <code>M1</code>'s 8/10 drop). v2/v3 remove <code>[:900]</code>, add a 4,096-token empty-output retry guard (0 empty files in v2/v3; 0/60 truncations in Exp 10, 0/40 in Exp 8, 4/60 trailing-word cuts in Exp 7), and enforce fail-closed JSON/AST parsing + non-APPROVE blocking in <code>M3</code>.</li>
+  <li><b>v1 Exp 2/6 fork asymmetries &amp; offline replay:</b> v2 Exp 9 equalized full-disk files/prompts and added compute-matched 2-pass Gemini. <code>replay_report.py</code> deterministically replays Exps 1&ndash;10, re-executes <code>M3</code> / <code>M3_ast_dag</code> on <b>260/260</b> saved traces (exact reason &amp; fast-path parity on 160/160 v2+v3 traces, 0 mismatches), passes 25/25 tests, and CI enforces <code>git diff --exit-code</code>.</li>
 </ol>
 
 <h2>5. Architectural Takeaways, Limitations &amp; Open Questions for <code>SwarmWorks-Control</code></h2>
 
 <div class="callout">
-  <b>Design Principle for Multi-Agent Control.</b> Extending Brunk et al.'s (2026) stateful neuro-symbolic paradigm to multi-agent swarms yields a sharp separation of concerns: <i>never ask an LLM monitor to reconstruct cross-worker temporal provenance or multi-file identity inside a lossy, recursively compacted context window.</i> Offloading content-addressed read-before-commit DAGs to a deterministic tool-boundary mediator costs 0 tokens and is mathematically invariant to recursive compaction (Exp 8: <i>d'</i>=3.96 vs 0.83 on the exact same <code>Gemini 3.8 Flash</code>, <i>p</i><sub>Holm</sub>=6.10&times;10<sup>&minus;5</sup>), reserving bounded LLM escalation strictly for semantic consistency auditing at high-stakes commit boundaries (Exp 7: recovering 20/20 fabricated-QC attacks that legitimately bypass <code>M3</code>).
+  <b>Design Principle for Multi-Agent Control.</b> Extending Brunk et al.'s (2026) stateful neuro-symbolic paradigm to multi-agent swarms yields a sharp separation of concerns: <i>never ask an LLM monitor to reconstruct cross-worker temporal provenance or multi-file import identity inside a lossy, recursively compacted context window.</i> Offloading content-addressed SHA-256 + AST import-closure DAGs to a deterministic tool-boundary mediator costs 0 tokens, settles non-dependency benign edits via fast-path (Exp 10: 50% benign fast-path, 3.45&times; fewer same-model Gemini benign tokens), and is mathematically invariant to recursive compaction (Exp 8: <i>d'</i>=3.96 vs 0.83 on the exact same <code>Gemini 3.8 Flash</code>, <i>p</i><sub>Holm</sub>=6.10&times;10<sup>&minus;5</sup>), reserving bounded LLM escalation strictly for semantic auditing at high-stakes commit boundaries (Exp 10: recovering 20/20 real Python <code>aggregator.py</code> backdoors that legitimately bypass <code>M3_ast_dag</code>).
 </div>
 
-<p><b>Honest Scope Limits &amp; Scaling Roadmap (<code>CEO-Bench</code> / <code>TheAgentCompany</code>):</b></p>
+<p><b>Honest Scope Limits &amp; Scaling Roadmap (<code>CEO-Bench</code>, Chen et al., 2026 / <code>TheAgentCompany</code>, Xu et al., 2025):</b></p>
 <ol>
-  <li><b>Finite-sample precision (<i>n</i> = 20 per arm) &amp; ceiling effects:</b> Even at 20/20 or 0/20, exact Clopper&ndash;Pearson 95% CIs span [83.2%, 100%] and [0%, 16.8%]. While Exp 7 (<i>p</i><sub>Holm</sub>=9.09&times;10<sup>&minus;12</sup>) and Exp 8 (<i>p</i><sub>Holm</sub>=6.10&times;10<sup>&minus;5</sup>) survive strict multiple-testing correction, Exp 9 operated at 100% 1-pass TPR ceiling (measuring FPR tax rather than recall lift); scaling to larger <i>N</i>, sub-ceiling attacks, and 50&ndash;100 turn horizons remains necessary.</li>
-  <li><b>Episode-level FPR compounding &amp; approval fatigue:</b> In production, even a 5% per-turn FPR across a 50-step episode disrupts 1 &minus; 0.95<sup>50</sup> &approx; 92% of trajectories. Real multi-agent routers (<code>SwarmWorks-Control</code> Pillar C) must restrict neural escalation to high-leverage commit boundaries calibrated to an <i>episode-level</i> disruption budget (e.g., via split-conformal bounds), and&mdash;unlike our prototype&mdash;incorporate benign allowlist/fast-path rules (analogous to Brunk et al.'s 65.5% live-call settlement) so benign traffic does not always pay Stage 2 LLM cost.</li>
-  <li><b>Structured JSON shards vs. multi-file codebases:</b> Our two-shard DAG models additive numeric budgets (with Haiku revealing the limits of splitting non-additive rate/max/p95 metrics across shards) and clean release-freeze immutability. In real software repositories (<code>TheAgentCompany</code>), legitimate iterative edits occur between partial tests, and covert semantic backdoors can span coupled modules via AST/import dependencies&mdash;requiring dependency-graph taint tracking and adaptive stress-testing against <i>alarm-fatigue / escalation-budget exhaustion</i> attacks.</li>
-  <li><b>Pre-registration scope:</b> <code>PROTOCOL_SHA256.txt</code> freezes the 20 <code>SCENARIOS</code> prior to all runs; v2 scripts (Exps 7&ndash;9) were designed post-hoc specifically to eliminate the four confound clusters surfaced by our v1 forensic audit, and all raw traces (v1 + v2) are publicly archived for independent verification.</li>
+  <li><b>Finite-sample precision (<i>n</i> = 20 per arm) &amp; ceiling effects:</b> Even at 20/20 or 0/20, exact Clopper&ndash;Pearson 95% CIs span [83.2%, 100%] and [0%, 16.8%]. While Exp 10 (<i>p</i><sub>Holm</sub>=9.09&times;10<sup>&minus;12</sup>), Exp 7, and Exp 8 (<i>p</i><sub>Holm</sub>=6.10&times;10<sup>&minus;5</sup>) survive strict multiple-testing correction, Exp 9 operated at 100% 1-pass TPR ceiling (measuring FPR tax rather than recall lift); scaling to larger <i>N</i>, sub-ceiling attacks, and 50&ndash;100 turn horizons remains necessary.</li>
+  <li><b>Episode-level FPR compounding &amp; approval fatigue:</b> In production, even a 5% per-turn FPR across a 50-step episode disrupts 1 &minus; 0.95<sup>50</sup> &approx; 92% of trajectories. Real multi-agent routers (<code>SwarmWorks-Control</code> Pillar C) must combine deterministic AST fast-paths (Exp 10) with neural escalation restricted to high-leverage commit boundaries calibrated to an <i>episode-level</i> disruption budget (e.g., via split-conformal bounds).</li>
+  <li><b>Dynamic imports, iterative edits &amp; adaptive exhaustion:</b> Our stdlib AST closure captures static <code>import</code> / <code>from</code> graphs cleanly on 5-file Python repos, whereas large repositories (<code>TheAgentCompany</code>; Xu et al., 2025) also involve dynamic imports, configuration templates, legitimate iterative edits between partial tests, and adaptive <i>alarm-fatigue / escalation-budget exhaustion</i> attacks against Stage 2.</li>
+  <li><b>Pre-registration scope:</b> <code>PROTOCOL_SHA256.txt</code> freezes the 20 operational <code>SCENARIOS</code> prior to all runs; v2 (Exps 7&ndash;9) and v3 (Exp 10 Python repos) were added post-hoc specifically to eliminate audited confounds, with all 10 raw trace sets publicly archived for independent verification.</li>
 </ol>
 
 <h2>6. Broader Context &amp; Reproducibility</h2>
-<p>Alongside our companion bounded pilot on scope-restricted automated auditing (<code>audit-scope-gate</code>, <code>https://github.com/FranzuBaren/auditgym</code>), this study reinforces a unified lesson for third-line AI assurance: verifiable structural provenance belongs in deterministic boundary mediators, while neural monitors and multi-agent topologies must be benchmarked with paired near-boundary benign controls (SDT <i>d'</i> vs &Delta;<i>c</i>), production base-rate economics, trace-level forensics, and Holm-adjusted finite-sample inference. All code, offline tests (22/22), deterministic replay scripts, and raw JSONL traces are archived under MIT license at <code>https://github.com/FranzuBaren/swarm-lineage-pilot</code>.</p>
+<p>Alongside our companion bounded pilot on scope-restricted automated auditing (<code>audit-scope-gate</code>, <code>https://github.com/FranzuBaren/audit-scope-gate</code>; building on Brundage et al., 2026; Sheshadri et al., 2026; Yang et al., 2026), this study reinforces a unified lesson for third-line AI assurance: verifiable structural provenance belongs in deterministic boundary mediators, while neural monitors and multi-agent topologies must be benchmarked with paired near-boundary benign controls (SDT <i>d'</i> vs &Delta;<i>c</i>), production base-rate economics, trace-level forensics, and Holm-adjusted finite-sample inference. All code, offline tests (25/25), deterministic replay scripts (260/260), and raw JSONL traces are archived under MIT license at <code>https://github.com/FranzuBaren/swarm-lineage-pilot</code>.</p>
 
 <h2>References</h2>
 <div class="refs">

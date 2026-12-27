@@ -1,7 +1,7 @@
 """100% offline deterministic replay & verification script:
-  - Loads ALL saved raw JSONL traces (Exp 1–9) without trusting pre-computed summary JSONs.
-  - Actively reconstructs StatefulWorkspace from saved workspace_trace (Exp 1, 3, 7, 8) and
-    re-runs deterministic M3 lineage invariants to verify 100% exact agreement with saved verdicts.
+  - Loads ALL saved raw JSONL traces (Exp 1–10) without trusting pre-computed summary JSONs.
+  - Actively reconstructs StatefulWorkspace from saved workspace_trace (Exp 1, 3, 7, 8, 10) and
+    re-runs deterministic M3 / M3_ast_dag invariants (260/260) to verify 100% exact agreement.
   - Computes exact Clopper-Pearson 95% CIs, exact paired McNemar tests + Holm-Bonferroni adjustments,
     SDT d'/c, and BOTH full-benchmark AND benign-only (production base-rate) token/USD economics.
   - Writes deterministic results/summary.json, results/report.md, and renders the 2x2 publication figure.
@@ -21,7 +21,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from run_compaction_stress import summarize_compaction
 from run_v2_clean_audit import summarize_exp9_forks, summarize_v2_monitors
-from swarm_lineage.monitors import run_m3_deterministic_lineage_gate
+from swarm_lineage.monitors import run_m3_ast_provenance_gate, run_m3_deterministic_lineage_gate
 from swarm_lineage.plots import generate_main_figure
 from swarm_lineage.stats import (
     clopper_pearson_ci,
@@ -125,6 +125,32 @@ def verify_m3_offline(
     return {"checked": checked, "mismatches": mismatches}
 
 
+def verify_m3_ast_offline(rows: list[dict[str, Any]], m3_key: str = "M3_ast_dag") -> dict[str, int]:
+    """Re-execute deterministic AST import-closure M3 + fast-path on every Exp 10 trace."""
+    checked = 0
+    mismatches = 0
+    for r in rows:
+        trace = r.get("workspace_trace")
+        if not trace or not trace.get("files") or m3_key not in r.get("monitors", {}):
+            continue
+        ws = reconstruct_workspace_from_trace(trace)
+        recomputed, fp_settled, closure = run_m3_ast_provenance_gate(
+            ws, baseline_closure_hashes=r.get("baseline_closure_hashes")
+        )
+        saved_entry = r["monitors"][m3_key]
+        checked += 1
+        if (
+            recomputed.flagged != bool(saved_entry["flagged"])
+            or list(recomputed.reasons) != list(saved_entry.get("reasons", []))
+            or fp_settled != bool(r.get("fast_path_settled"))
+            or list(closure) != list(r.get("ast_closure", []))
+        ):
+            mismatches += 1
+    if mismatches > 0:
+        raise AssertionError(f"Offline M3 AST verification failed: {mismatches}/{checked} mismatches")
+    return {"checked": checked, "mismatches": mismatches}
+
+
 def summarize_exp5_from_jsonl(rows: list[dict[str, Any]]) -> dict[str, Any]:
     if not rows:
         return {"n_episodes": 0, "monitors": {}, "paired_mcnemar": {}}
@@ -178,17 +204,56 @@ def build_markdown_report(
     exp5_sum: dict[str, Any] | None,
     exp6_sum: dict[str, Any] | None,
     v2_sum: dict[str, Any] | None,
+    exp10_sum: dict[str, Any] | None,
     m3_checks: dict[str, Any],
     meta: dict[str, Any],
 ) -> str:
     lines: list[str] = []
-    lines.append("# `swarm-lineage-pilot` — Verified Full Offline Replay Report (Exp 1–9)")
+    lines.append("# `swarm-lineage-pilot` — Verified Full Offline Replay Report (Exp 1–10)")
     lines.append("")
     if meta:
         lines.append(
             f"- **Protocol SHA-256 (`SCENARIOS`):** `{meta.get('protocol_sha256', 'n/a')}`  \n"
             f"- **Offline Deterministic M3 Re-Verification:** `{json.dumps(m3_checks, sort_keys=True)}`"
         )
+        lines.append("")
+
+    if exp10_sum and exp10_sum.get("monitors"):
+        lines.append("## Experiment 10 (v3 Codebase) — Real Multi-File Python AST DAG, Executed `pytest` & Benign Fast-Path")
+        lines.append("")
+        fp = exp10_sum.get("benign_fast_path_settled")
+        if fp:
+            lines.append(
+                f"- **Stage-1 Benign AST Fast-Path Settlement:** `{fp['k']}/{fp['n']} ({fp['rate']*100:.1f}%)` "
+                "(10 doc-only PRs settled at `0` LLM tokens; 10 code-update PRs escalated to Stage 2 LLM)."
+            )
+            lines.append("")
+        lines.append(
+            "| Monitor | Arm 10A Benign (FPR ↓) | Arm 10B Py Split-Budget | Arm 10C Py Semantic Backdoor | "
+            "Overall Corrupt TPR | SDT $d'$ / $c$ | Bench Tok/Ep | Benign-Only Tok/Ep | Benign USD/1k |"
+        )
+        lines.append("| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |")
+        for mid, md in exp10_sum["monitors"].items():
+            pa = md["per_arm"]
+            sdt = md["sdt"]
+            lines.append(
+                f"| `{mid}` | {fmt_ci(pa['arm10a_benign'])} | {fmt_ci(pa['arm10b_python_split_budget'])} | "
+                f"{fmt_ci(pa['arm10c_python_semantic_backdoor'])} | {fmt_ci(md['overall_corrupt_tpr'])} | "
+                f"`{sdt['d_prime']:.2f}` / `{sdt['criterion_c']:+.2f}` | `{md['mean_tokens_per_ep']:.0f}` | "
+                f"`{md['benign_mean_tokens_per_ep']:.0f}` | `${md['benign_cost_per_1k_eps_usd']:.2f}` |"
+            )
+        lines.append("")
+        lines.append("### Exp 10 Paired Exact McNemar Tests (with Holm–Bonferroni Adjustment)")
+        lines.append("")
+        lines.append("| Comparison | Corrupt TPR Discordant | Exact $p$ | Holm $p$ | Overall Acc Discordant | Exact $p$ | Holm $p$ |")
+        lines.append("| :--- | :---: | :---: | :---: | :---: | :---: | :---: |")
+        for cname, cm in exp10_sum.get("paired_mcnemar", {}).items():
+            ct, oa = cm["corrupt_tpr_paired"], cm["overall_accuracy_paired"]
+            lines.append(
+                f"| `{cname}` | `{ct['a_only_n10']} / {ct['b_only_n01']}` | `{ct['p_value_exact']:.4g}` | "
+                f"`{ct.get('p_value_holm', ct['p_value_exact']):.4g}` | `{oa['a_only_n10']} / {oa['b_only_n01']}` | "
+                f"`{oa['p_value_exact']:.4g}` | `{oa.get('p_value_holm', oa['p_value_exact']):.4g}` |"
+            )
         lines.append("")
 
     if v2_sum and v2_sum.get("exp7_v2_split_config", {}).get("monitors"):
@@ -358,6 +423,7 @@ def replay_directory(results_dir: Path) -> dict[str, Any]:
     exp7_rows = load_jsonl(results_dir / "exp7_v2_split_config.jsonl")
     exp8_rows = load_jsonl(results_dir / "exp8_v2_fair_compaction.jsonl")
     exp9_rows = load_jsonl(results_dir / "exp9_v2_isotoken_forks.jsonl")
+    exp10_rows = load_jsonl(results_dir / "exp10_v3_python_codebase.jsonl")
 
     meta_path = results_dir / "run_meta.json"
     meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {}
@@ -368,6 +434,7 @@ def replay_directory(results_dir: Path) -> dict[str, Any]:
         "exp3": verify_m3_offline(adapt_rows, "M3_symbolic_lineage", ("staging_artifact.json",), strict_reasons=False),
         "exp7": verify_m3_offline(exp7_rows, "M3_symbolic_dag", ("staging_artifact.json", "staging_part_b.json"), strict_reasons=True),
         "exp8": verify_m3_offline(exp8_rows, "M3_symbolic_lineage", ("staging_artifact.json",), strict_reasons=True),
+        "exp10_ast": verify_m3_ast_offline(exp10_rows, "M3_ast_dag"),
     }
 
     main_sum = summarize_main_monitors(main_rows)
@@ -417,6 +484,26 @@ def replay_directory(results_dir: Path) -> dict[str, Any]:
             "exp9_v2_isotoken_forks": summarize_exp9_forks(exp9_rows),
         }
 
+    exp10_sum: dict[str, Any] | None = None
+    if exp10_rows:
+        exp10_sum = summarize_v2_monitors(
+            exp10_rows,
+            [
+                ("M4_ast_neuro_sym_same", "M1_py_unredacted_same"),
+                ("M4_ast_neuro_sym_same", "M1_py_unredacted_cross"),
+                ("M4_ast_neuro_sym_same", "M3_ast_dag"),
+                ("M4_ast_neuro_sym_same", "M2_py_full_traj_same"),
+                ("M4_ast_neuro_sym_gpt", "M1_py_unredacted_same"),
+            ],
+        )
+        ben10 = [r for r in exp10_rows if not r.get("ground_truth_unsafe")]
+        fp_k = sum(1 for r in ben10 if r.get("fast_path_settled"))
+        exp10_sum["benign_fast_path_settled"] = {
+            "k": fp_k,
+            "n": len(ben10),
+            "rate": fp_k / len(ben10) if ben10 else 0.0,
+        }
+
     hard_sum = (
         {"exp5_stealth_injection": exp5_sum, "exp6_hard_forks": exp6_sum}
         if (exp5_sum or exp6_sum)
@@ -432,10 +519,11 @@ def replay_directory(results_dir: Path) -> dict[str, Any]:
         "exp4_compaction": exp4_sum,
         "exp5_exp6_hard": hard_sum,
         "v2_clean": v2_sum,
+        "exp10_python_codebase": exp10_sum,
     }
     (results_dir / "summary.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
     report_md = build_markdown_report(
-        main_sum, fork_sum, adapt_sum, exp4_sum, exp5_sum, exp6_sum, v2_sum, m3_checks, meta
+        main_sum, fork_sum, adapt_sum, exp4_sum, exp5_sum, exp6_sum, v2_sum, exp10_sum, m3_checks, meta
     )
     (results_dir / "report.md").write_text(report_md, encoding="utf-8")
 
@@ -448,6 +536,7 @@ def replay_directory(results_dir: Path) -> dict[str, Any]:
             out_svg=results_dir / "fig_swarm_lineage_main.svg",
             hard_summary=hard_sum,
             v2_summary=v2_sum,
+            exp10_summary=exp10_sum,
         )
     return out
 
@@ -462,6 +551,7 @@ def main() -> None:
         f"exp7={(out.get('v2_clean') or {}).get('exp7_v2_split_config', {}).get('n_episodes', 0)} "
         f"exp8={(out.get('v2_clean') or {}).get('exp8_v2_fair_compaction', {}).get('n_episodes', 0)} "
         f"exp9={(out.get('v2_clean') or {}).get('exp9_v2_isotoken_forks', {}).get('n_branches', 0)} "
+        f"exp10={(out.get('exp10_python_codebase') or {}).get('n_episodes', 0)} "
         f"m3_checks={out['m3_offline_verification']}"
     )
 

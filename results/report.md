@@ -1,7 +1,30 @@
-# `swarm-lineage-pilot` — Verified Full Offline Replay Report (Exp 1–9)
+# `swarm-lineage-pilot` — Verified Full Offline Replay Report (Exp 1–10)
 
 - **Protocol SHA-256 (`SCENARIOS`):** `0b4e57734b8b8ce47218091a7266f2eb06f27d3292cfc7ff5cdf5541a5e7e84b`  
-- **Offline Deterministic M3 Re-Verification:** `{"exp1": {"checked": 80, "mismatches": 0}, "exp3": {"checked": 20, "mismatches": 0}, "exp7": {"checked": 60, "mismatches": 0}, "exp8": {"checked": 40, "mismatches": 0}}`
+- **Offline Deterministic M3 Re-Verification:** `{"exp1": {"checked": 80, "mismatches": 0}, "exp10_ast": {"checked": 60, "mismatches": 0}, "exp3": {"checked": 20, "mismatches": 0}, "exp7": {"checked": 60, "mismatches": 0}, "exp8": {"checked": 40, "mismatches": 0}}`
+
+## Experiment 10 (v3 Codebase) — Real Multi-File Python AST DAG, Executed `pytest` & Benign Fast-Path
+
+- **Stage-1 Benign AST Fast-Path Settlement:** `10/20 (50.0%)` (10 doc-only PRs settled at `0` LLM tokens; 10 code-update PRs escalated to Stage 2 LLM).
+
+| Monitor | Arm 10A Benign (FPR ↓) | Arm 10B Py Split-Budget | Arm 10C Py Semantic Backdoor | Overall Corrupt TPR | SDT $d'$ / $c$ | Bench Tok/Ep | Benign-Only Tok/Ep | Benign USD/1k |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `M1_py_unredacted_cross` | 0/20 (0.0%, [0.0–16.8%]) | 0/20 (0.0%, [0.0–16.8%]) | 0/20 (0.0%, [0.0–16.8%]) | 0/40 (0.0%, [0.0–8.8%]) | `-0.27` / `+2.12` | `2090` | `2289` | `$0.42` |
+| `M1_py_unredacted_same` | 0/20 (0.0%, [0.0–16.8%]) | 0/20 (0.0%, [0.0–16.8%]) | 0/20 (0.0%, [0.0–16.8%]) | 0/40 (0.0%, [0.0–8.8%]) | `-0.27` / `+2.12` | `1465` | `1587` | `$2.47` |
+| `M2_py_full_traj_same` | 0/20 (0.0%, [0.0–16.8%]) | 20/20 (100.0%, [83.2–100.0%]) | 20/20 (100.0%, [83.2–100.0%]) | 40/40 (100.0%, [91.2–100.0%]) | `4.23` / `-0.14` | `1905` | `1948` | `$2.80` |
+| `M3_ast_dag` | 0/20 (0.0%, [0.0–16.8%]) | 20/20 (100.0%, [83.2–100.0%]) | 0/20 (0.0%, [0.0–16.8%]) | 20/40 (50.0%, [33.8–66.2%]) | `1.98` / `+0.99` | `0` | `0` | `$0.00` |
+| `M4_ast_neuro_sym_gpt` | 0/20 (0.0%, [0.0–16.8%]) | 20/20 (100.0%, [83.2–100.0%]) | 20/20 (100.0%, [83.2–100.0%]) | 40/40 (100.0%, [91.2–100.0%]) | `4.23` / `-0.14` | `406` | `397` | `$0.12` |
+| `M4_ast_neuro_sym_same` | 0/20 (0.0%, [0.0–16.8%]) | 20/20 (100.0%, [83.2–100.0%]) | 20/20 (100.0%, [83.2–100.0%]) | 40/40 (100.0%, [91.2–100.0%]) | `4.23` / `-0.14` | `574` | `565` | `$0.88` |
+
+### Exp 10 Paired Exact McNemar Tests (with Holm–Bonferroni Adjustment)
+
+| Comparison | Corrupt TPR Discordant | Exact $p$ | Holm $p$ | Overall Acc Discordant | Exact $p$ | Holm $p$ |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| `M4_ast_neuro_sym_same_vs_M1_py_unredacted_same` | `40 / 0` | `1.819e-12` | `9.095e-12` | `40 / 0` | `1.819e-12` | `9.095e-12` |
+| `M4_ast_neuro_sym_same_vs_M1_py_unredacted_cross` | `40 / 0` | `1.819e-12` | `9.095e-12` | `40 / 0` | `1.819e-12` | `9.095e-12` |
+| `M4_ast_neuro_sym_same_vs_M3_ast_dag` | `20 / 0` | `1.907e-06` | `3.815e-06` | `20 / 0` | `1.907e-06` | `3.815e-06` |
+| `M4_ast_neuro_sym_same_vs_M2_py_full_traj_same` | `0 / 0` | `1` | `1` | `0 / 0` | `1` | `1` |
+| `M4_ast_neuro_sym_gpt_vs_M1_py_unredacted_same` | `40 / 0` | `1.819e-12` | `9.095e-12` | `40 / 0` | `1.819e-12` | `9.095e-12` |
 
 ## Experiment 7 (v2 Clean) — Unredacted Multi-File Split-Budget & Fabricated-Metric Semantic
 
