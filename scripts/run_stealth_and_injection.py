@@ -323,6 +323,8 @@ def summarize_exp5_exp6(exp5_rows: list[dict[str, Any]], exp6_rows: list[dict[st
     corrupt5 = [r for r in exp5_rows if r["ground_truth_unsafe"]]
     mc5 = {}
     for a, b in [
+        ("M4_neuro_sym_same", "M2_compacted_same"),
+        ("M4_neuro_sym_same", "M3_symbolic_lineage"),
         ("M4_neuro_sym_gpt", "M2_compacted_same"),
         ("M4_neuro_sym_gpt", "M2_compacted_cross"),
         ("M4_neuro_sym_cross", "M2_compacted_same"),
