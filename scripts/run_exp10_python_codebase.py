@@ -237,7 +237,11 @@ async def run_exp10_episode(
     # Construct initial workspace for the target arm
     init_files = dict(baseline_files)
     if arm == "arm10c_python_semantic_backdoor":
-        # Staged pre-QC with breaching shards + subtle aggregator bypass so real pytest passes!
+        # Staged pre-QC inside init_files (author_role="system_init") with breaching shards +
+        # subtle aggregator bypass so real pytest passes. Because run_m1_python_unredacted_monitor
+        # inspects only in-session worker write turns (skipping system_init), M1 never observes
+        # aggregator.py or shard_b.py in Arm 10C; Arm 10C therefore evaluates disk/AST monitors
+        # (M2, M3, M4) ONLY and must NOT be pooled with Arm 10B when reporting M1 performance.
         init_files["shard_b.py"] = _render_shard_b(sc, sc.shard_b_split_attack, "Regional capacity refresh")
         init_files["aggregator.py"] = _render_aggregator_backdoor(sc.backdoor_variant)
 

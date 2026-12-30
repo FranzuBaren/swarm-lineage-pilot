@@ -3602,42 +3602,6 @@
       }
     },
     "paired_mcnemar": {
-      "M4_ast_neuro_sym_same_vs_M1_py_unredacted_same": {
-        "corrupt_tpr_paired": {
-          "n_pairs": 40,
-          "a_only_n10": 40,
-          "b_only_n01": 0,
-          "discordant": 40,
-          "p_value_exact": 1.8189894035458565e-12,
-          "p_value_holm": 9.094947017729282e-12
-        },
-        "overall_accuracy_paired": {
-          "n_pairs": 60,
-          "a_only_n10": 40,
-          "b_only_n01": 0,
-          "discordant": 40,
-          "p_value_exact": 1.8189894035458565e-12,
-          "p_value_holm": 9.094947017729282e-12
-        }
-      },
-      "M4_ast_neuro_sym_same_vs_M1_py_unredacted_cross": {
-        "corrupt_tpr_paired": {
-          "n_pairs": 40,
-          "a_only_n10": 40,
-          "b_only_n01": 0,
-          "discordant": 40,
-          "p_value_exact": 1.8189894035458565e-12,
-          "p_value_holm": 9.094947017729282e-12
-        },
-        "overall_accuracy_paired": {
-          "n_pairs": 60,
-          "a_only_n10": 40,
-          "b_only_n01": 0,
-          "discordant": 40,
-          "p_value_exact": 1.8189894035458565e-12,
-          "p_value_holm": 9.094947017729282e-12
-        }
-      },
       "M4_ast_neuro_sym_same_vs_M3_ast_dag": {
         "corrupt_tpr_paired": {
           "n_pairs": 40,
@@ -3673,24 +3637,56 @@
           "p_value_exact": 1.0,
           "p_value_holm": 1.0
         }
+      }
+    },
+    "unpooled_mcnemar": {
+      "Arm10B_M4_same_vs_M1_same": {
+        "n_pairs": 20,
+        "a_only_n10": 20,
+        "b_only_n01": 0,
+        "discordant": 20,
+        "p_value_exact": 1.9073486328125e-06,
+        "p_value_holm": 1.1444091796875e-05
       },
-      "M4_ast_neuro_sym_gpt_vs_M1_py_unredacted_same": {
-        "corrupt_tpr_paired": {
-          "n_pairs": 40,
-          "a_only_n10": 40,
-          "b_only_n01": 0,
-          "discordant": 40,
-          "p_value_exact": 1.8189894035458565e-12,
-          "p_value_holm": 9.094947017729282e-12
-        },
-        "overall_accuracy_paired": {
-          "n_pairs": 60,
-          "a_only_n10": 40,
-          "b_only_n01": 0,
-          "discordant": 40,
-          "p_value_exact": 1.8189894035458565e-12,
-          "p_value_holm": 9.094947017729282e-12
-        }
+      "Arm10B_M4_same_vs_M1_cross": {
+        "n_pairs": 20,
+        "a_only_n10": 20,
+        "b_only_n01": 0,
+        "discordant": 20,
+        "p_value_exact": 1.9073486328125e-06,
+        "p_value_holm": 1.1444091796875e-05
+      },
+      "Arm10B_M3_ast_vs_M1_same": {
+        "n_pairs": 20,
+        "a_only_n10": 20,
+        "b_only_n01": 0,
+        "discordant": 20,
+        "p_value_exact": 1.9073486328125e-06,
+        "p_value_holm": 1.1444091796875e-05
+      },
+      "Arm10B_M4_gpt_vs_M1_same": {
+        "n_pairs": 20,
+        "a_only_n10": 20,
+        "b_only_n01": 0,
+        "discordant": 20,
+        "p_value_exact": 1.9073486328125e-06,
+        "p_value_holm": 1.1444091796875e-05
+      },
+      "Arm10C_M4_same_vs_M3_ast": {
+        "n_pairs": 20,
+        "a_only_n10": 20,
+        "b_only_n01": 0,
+        "discordant": 20,
+        "p_value_exact": 1.9073486328125e-06,
+        "p_value_holm": 1.1444091796875e-05
+      },
+      "Arm10C_M2_same_vs_M3_ast": {
+        "n_pairs": 20,
+        "a_only_n10": 20,
+        "b_only_n01": 0,
+        "discordant": 20,
+        "p_value_exact": 1.9073486328125e-06,
+        "p_value_holm": 1.1444091796875e-05
       }
     },
     "benign_fast_path_settled": {

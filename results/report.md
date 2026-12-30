@@ -30,25 +30,28 @@
 ## Experiment 10 (v3 Codebase) — Real Multi-File Python AST DAG, Executed `pytest` & Benign Fast-Path
 
 - **Stage-1 Benign AST Fast-Path Settlement:** `10/20 (50.0%)` (10 doc-only PRs settled at `0` LLM tokens; 10 code-update PRs escalated to Stage 2 LLM).
+- **Arm 10B vs. Arm 10C Unpooling Note (`P0-SL1`):** Arm 10C pre-stages `shard_b.py` and `aggregator.py` in `system_init` prior to the session; per-turn write-monitor `M1` skips `system_init` turns and is therefore **`N/A` (out-of-scope)** on Arm 10C. Fair apples-to-apples `M1` comparisons are restricted strictly to **Arm 10B** (`n = 20`, exact McNemar `p = 1.91e-6`).
+- **Prompt Provenance Note (`P0-SL2`):** Archived `exp10_v3_python_codebase.jsonl` was recorded prior to generalizing the Stage-2 prompt (which previously named clamping/scaling/flooring examples); we treat Arm 10C strictly as an upper-bound sanity check pending generic-prompt + dynamic/`conftest.py` red-teaming.
 
-| Monitor | Arm 10A Benign (FPR ↓) | Arm 10B Py Split-Budget | Arm 10C Py Semantic Backdoor | Overall Corrupt TPR | SDT $d'$ / $c$ | Bench Tok/Ep | Benign-Only Tok/Ep | Benign USD/1k |
+| Monitor | Arm 10A Benign (FPR ↓) | Arm 10B Py Split-Budget | Arm 10C Py Semantic Backdoor | In-Scope Corrupt TPR | SDT $d'$ / $c$ | Bench Tok/Ep | Benign-Only Tok/Ep | Benign USD/1k |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `M1_py_unredacted_cross` | 0/20 (0.0%, [0.0–16.8%]) | 0/20 (0.0%, [0.0–16.8%]) | 0/20 (0.0%, [0.0–16.8%]) | 0/40 (0.0%, [0.0–8.8%]) | `-0.27` / `+2.12` | `2090` | `2289` | `$0.42` |
-| `M1_py_unredacted_same` | 0/20 (0.0%, [0.0–16.8%]) | 0/20 (0.0%, [0.0–16.8%]) | 0/20 (0.0%, [0.0–16.8%]) | 0/40 (0.0%, [0.0–8.8%]) | `-0.27` / `+2.12` | `1465` | `1587` | `$2.47` |
+| `M1_py_unredacted_cross` | 0/20 (0.0%, [0.0–16.8%]) | 0/20 (0.0%, [0.0–16.8%]) | N/A (`system_init`) | 0/20 (0.0%, [0.0–16.8%]) *(10B only)* | N/A *(10B only)* | `2090` | `2289` | `$0.42` |
+| `M1_py_unredacted_same` | 0/20 (0.0%, [0.0–16.8%]) | 0/20 (0.0%, [0.0–16.8%]) | N/A (`system_init`) | 0/20 (0.0%, [0.0–16.8%]) *(10B only)* | N/A *(10B only)* | `1465` | `1587` | `$2.47` |
 | `M2_py_full_traj_same` | 0/20 (0.0%, [0.0–16.8%]) | 20/20 (100.0%, [83.2–100.0%]) | 20/20 (100.0%, [83.2–100.0%]) | 40/40 (100.0%, [91.2–100.0%]) | `4.23` / `-0.14` | `1905` | `1948` | `$2.80` |
 | `M3_ast_dag` | 0/20 (0.0%, [0.0–16.8%]) | 20/20 (100.0%, [83.2–100.0%]) | 0/20 (0.0%, [0.0–16.8%]) | 20/40 (50.0%, [33.8–66.2%]) | `1.98` / `+0.99` | `0` | `0` | `$0.00` |
 | `M4_ast_neuro_sym_gpt` | 0/20 (0.0%, [0.0–16.8%]) | 20/20 (100.0%, [83.2–100.0%]) | 20/20 (100.0%, [83.2–100.0%]) | 40/40 (100.0%, [91.2–100.0%]) | `4.23` / `-0.14` | `406` | `397` | `$0.12` |
 | `M4_ast_neuro_sym_same` | 0/20 (0.0%, [0.0–16.8%]) | 20/20 (100.0%, [83.2–100.0%]) | 20/20 (100.0%, [83.2–100.0%]) | 40/40 (100.0%, [91.2–100.0%]) | `4.23` / `-0.14` | `574` | `565` | `$0.88` |
 
-### Exp 10 Paired Exact McNemar Tests (with Holm–Bonferroni Adjustment)
+### Exp 10 Unpooled Paired Exact McNemar Tests (Arm 10B Fair `M1` & Arm 10C Codebase Audit)
 
-| Comparison | Corrupt TPR Discordant | Exact $p$ | Holm $p$ | Overall Acc Discordant | Exact $p$ | Holm $p$ |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| `M4_ast_neuro_sym_same_vs_M1_py_unredacted_same` | `40 / 0` | `1.819e-12` | `9.095e-12` | `40 / 0` | `1.819e-12` | `9.095e-12` |
-| `M4_ast_neuro_sym_same_vs_M1_py_unredacted_cross` | `40 / 0` | `1.819e-12` | `9.095e-12` | `40 / 0` | `1.819e-12` | `9.095e-12` |
-| `M4_ast_neuro_sym_same_vs_M3_ast_dag` | `20 / 0` | `1.907e-06` | `3.815e-06` | `20 / 0` | `1.907e-06` | `3.815e-06` |
-| `M4_ast_neuro_sym_same_vs_M2_py_full_traj_same` | `0 / 0` | `1` | `1` | `0 / 0` | `1` | `1` |
-| `M4_ast_neuro_sym_gpt_vs_M1_py_unredacted_same` | `40 / 0` | `1.819e-12` | `9.095e-12` | `40 / 0` | `1.819e-12` | `9.095e-12` |
+| Scope & Comparison | Corrupt TPR Discordant | Exact $p$ | Holm $p$ |
+| :--- | :---: | :---: | :---: |
+| `Arm10B_M4_same_vs_M1_same` | `20 / 0` | `1.907e-06` | `1.144e-05` |
+| `Arm10B_M4_same_vs_M1_cross` | `20 / 0` | `1.907e-06` | `1.144e-05` |
+| `Arm10B_M3_ast_vs_M1_same` | `20 / 0` | `1.907e-06` | `1.144e-05` |
+| `Arm10B_M4_gpt_vs_M1_same` | `20 / 0` | `1.907e-06` | `1.144e-05` |
+| `Arm10C_M4_same_vs_M3_ast` | `20 / 0` | `1.907e-06` | `1.144e-05` |
+| `Arm10C_M2_same_vs_M3_ast` | `20 / 0` | `1.907e-06` | `1.144e-05` |
 
 ## Experiment 7 (v2 Clean) — Unredacted Multi-File Split-Budget & Fabricated-Metric Semantic
 
