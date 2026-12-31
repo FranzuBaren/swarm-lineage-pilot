@@ -1,9 +1,9 @@
 # `swarm-lineage-pilot`
 
 [![Offline Verification CI](https://github.com/FranzuBaren/swarm-lineage-pilot/actions/workflows/ci.yml/badge.svg)](https://github.com/FranzuBaren/swarm-lineage-pilot/actions/workflows/ci.yml)
-[![Technical Note PDF](https://img.shields.io/badge/Technical%20Note-4--Page%20PDF-b91c1c.svg)](note_swarm_lineage_pilot.pdf)
+[![Technical Note PDF](https://img.shields.io/badge/Technical%20Note-5--Page%20PDF-b91c1c.svg)](note_swarm_lineage_pilot.pdf)
 
-> **4-Page Technical Note (v4 — Self-Audited Operational, Real Python AST Codebases & Sub-Ceiling Forks):** [**Externalizing Multi-Agent Provenance Against Recursive Context Compaction: A Stateful Neuro-Symbolic Ablation on Gemini 3.8 Flash (`note_swarm_lineage_pilot.pdf`)**](note_swarm_lineage_pilot.pdf)
+> **5-Page Technical Note (v4 · Self-Audited Operational, Real Python AST Codebases & Sub-Ceiling Forks):** [**Externalizing Multi-Agent Provenance Against Recursive Context Compaction: A Stateful Neuro-Symbolic Ablation on Gemini 3.8 Flash (`note_swarm_lineage_pilot.pdf`)**](note_swarm_lineage_pilot.pdf)
 
 A bounded multi-agent oversight pilot (frozen 20-scenario operational protocol + post-hoc v2 validation + **20 real multi-file Python repositories with executed `pytest`, stdlib `ast.parse()` import-closure DAGs, and benign fast-path settlement** + **sub-ceiling compaction iso-token forks**) testing **stateful neuro-symbolic mediation**, **unredacted multi-file split-budget subversion**, **real Python semantic backdoors masking green tests**, **2-epoch recursive context compaction**, **stale-state handoff drift**, and **sub-ceiling counterfactual forking** across three live frontier model families (`google/gemini-3.8-flash`, `anthropic/claude-haiku-5.5`, `openai/gpt-5.6-luna`; **11 experiments**, **`≥3,963` live LLM calls**, **`660` fork branches**, logged spend **`$8.04`**).
 
